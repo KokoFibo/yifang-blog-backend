@@ -1,0 +1,136 @@
+/* Urutan layer: PrimeVue di antara base dan utilities agar utilitas Tailwind tetap bisa menimpa. */
+@layer theme, base, primevue, components, utilities;
+
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@source "../views";
+@source "../js";
+
+@theme {
+    --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --color-brand: #c62a27;
+    --color-brand-dark: #a32120;
+    --color-brand-soft: #fef2f2;
+    --color-primary: #c62a27;
+    --shadow-soft: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12);
+}
+
+@layer base {
+    html {
+        scroll-behavior: smooth;
+    }
+    body {
+        @apply bg-slate-50 font-sans text-slate-700 antialiased;
+        background-image:
+            radial-gradient(900px 420px at 100% -10%, rgb(198 42 39 / 0.06), transparent 60%),
+            radial-gradient(700px 360px at -10% 110%, rgb(198 42 39 / 0.04), transparent 60%);
+        background-attachment: fixed;
+    }
+    ::selection {
+        background: rgb(198 42 39 / 0.18);
+    }
+}
+
+@layer components {
+    .card {
+        @apply rounded-2xl border border-slate-200/70 bg-white shadow-soft;
+    }
+    .card-pad {
+        @apply p-5 sm:p-6;
+    }
+    .field-label {
+        @apply mb-1.5 block text-[13px] font-semibold text-slate-700;
+    }
+    .hint {
+        @apply mt-1 text-xs leading-relaxed text-slate-400;
+    }
+    .field-error {
+        @apply mt-1 text-xs font-medium text-red-600;
+    }
+    .section-title {
+        @apply text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400;
+    }
+    .page-title {
+        @apply text-2xl font-extrabold tracking-tight text-slate-900;
+    }
+    .link {
+        @apply font-semibold text-brand hover:underline;
+    }
+    .p-datatable-lg .p-datatable-tbody > tr > td {
+        @apply py-3;
+    }
+}
+
+/* ---------- Editor artikel (TipTap / ProseMirror) ---------- */
+.ProseMirror:focus {
+    outline: none;
+}
+.ProseMirror::after {
+    content: "";
+    display: block;
+    clear: both;
+}
+.ProseMirror img {
+    border-radius: 0.75rem;
+    height: auto;
+}
+.ProseMirror img.img-center {
+    display: block;
+    margin: 1.25rem auto;
+    max-width: 100%;
+}
+.ProseMirror img.img-left {
+    float: left;
+    margin: 0.25rem 1.25rem 0.75rem 0;
+    max-width: 45%;
+}
+.ProseMirror img.img-right {
+    float: right;
+    margin: 0.25rem 0 0.75rem 1.25rem;
+    max-width: 45%;
+}
+.ProseMirror img.ProseMirror-selectednode {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 2px;
+}
+.ProseMirror table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1rem 0;
+    table-layout: fixed;
+}
+.ProseMirror td,
+.ProseMirror th {
+    border: 1px solid #e2e8f0;
+    padding: 0.5rem 0.75rem;
+    vertical-align: top;
+    position: relative;
+}
+.ProseMirror th {
+    background: #f8fafc;
+    font-weight: 700;
+    text-align: left;
+}
+.ProseMirror .selectedCell::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(198 42 39 / 0.12);
+    pointer-events: none;
+}
+.ProseMirror mark {
+    border-radius: 0.2rem;
+    padding: 0 0.15rem;
+}
+
+/* Bilah progres navigasi Inertia mengikuti warna merek */
+#nprogress .bar {
+    background: var(--color-brand) !important;
+}
+
+/* Scrollbar tipis untuk daftar di panel */
+.thin-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+}

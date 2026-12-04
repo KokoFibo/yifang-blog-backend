@@ -1,0 +1,48 @@
+# Panel admin Yifang CMS (Laravel). Ganti domain, path, dan versi PHP-FPM sesuai server.
+server {
+    listen 80;
+    server_name admin.yifang.co.id;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name admin.yifang.co.id;
+
+    # ssl_certificate     /etc/letsencrypt/live/admin.yifang.co.id/fullchain.pem;
+    # ssl_certificate_key /etc/letsencrypt/live/admin.yifang.co.id/privkey.pem;
+
+    root /var/www/yifang-backend/public;
+    index index.php;
+    charset utf-8;
+
+    # Unggahan gambar maks 12 MB (+ overhead form). Samakan dengan upload_max_filesize di php.ini.
+    client_max_body_size 16m;
+
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    # Aset hasil build Vite: cache panjang
+    location /build/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+
+    location ~ \.php$ {
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+        fastcgi_hide_header X-Powered-By;
+    }
+
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+}

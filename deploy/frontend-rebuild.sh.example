@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# CONTOH skrip build ulang situs statis Astro. Salin ke repo frontend (mis. scripts/rebuild.sh) setelah
+# frontend diintegrasikan dengan API backend, lalu isi FRONTEND_REBUILD_CMD di .env backend, mis.:
+#   FRONTEND_REBUILD_CMD="bash /var/www/yifang-frontend/scripts/rebuild.sh"
+#
+# Cara kerja: build ke folder release baru -> ganti symlink "current" secara atomik (nginx melayani
+# folder current). Status ditulis ke FRONTEND_STATUS_FILE; bila ada permintaan baru saat build berjalan,
+# FRONTEND_QUEUE_FILE dibuat dan build diulang. Kedua variabel diisi otomatis oleh backend.
+#
+# Astro membaca artikel dari API backend saat build. Variabel yang dibutuhkan (isi di sini atau di .env frontend):
+#   BLOG_API_URL=https://admin.yifang.co.id/api/public
+#   BLOG_API_TOKEN=<sama dengan FRONTEND_API_TOKEN di backend>
+set -uo pipefail
+
+APP_DIR="${APP_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+RELEASES_DIR="${RELEASES_DIR:-$APP_DIR/releases}"
+KEEP_RELEASES="${KEEP_RELEASES:-3}"
+DATA_DIR="${DATA_DIR:-$APP_DIR/.build-data}"
+STATUS="${FRONTEND_STATUS_FILE:-$DATA_DIR/build-status.json}"
+QUEUE="${FRONTEND_QUEUE_FILE:-$DATA_DIR/rebuild.queued}"
+LOG="$DATA_DIR/last-build.log"
+
+mkdir -p "$DATA_DIR" "$RELEASES_DIR" "$(dirname "$STATUS")" "$(dirname "$QUEUE")"
+cd "$APP_DIR"
+
+now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+write_status() { # state started finished message
+  printf '{"state":"%s","startedAt":"%s","finishedAt":"%s","message":"%s"}\n' "$1" "$2" "$3" "$4" >"$STATUS.tmp" \
+    && mv "$STATUS.tmp" "$STATUS"
+}
+
+# Hanya satu build pada satu waktu; permintaan lain diantrekan
+exec 9>"$DATA_DIR/rebuild.lock"
+if ! flock -n 9; then
+  touch "$QUEUE"
+  exit 0
+fi
+
+while true; do
+  rm -f "$QUEUE"
+  START="$(now)"
+  write_status building "$START" "" "Sedang membangun situs…"
+  OUT="$RELEASES_DIR/$(date +%Y%m%d%H%M%S)"
+
+  if BUILD_OUT_DIR="$OUT" npm run build >"$LOG" 2>&1; then
+    ln -sfn "$OUT" "$RELEASES_DIR/current.tmp"
+    mv -Tf "$RELEASES_DIR/current.tmp" "$RELEASES_DIR/current"
+    ls -1dt "$RELEASES_DIR"/20* 2>/dev/null | tail -n +$((KEEP_RELEASES + 1)) | xargs -r rm -rf
+    write_status done "$START" "$(now)" "Situs berhasil diperbarui"
+  else
+    rm -rf "$OUT"
+    write_status error "$START" "$(now)" "Build gagal - lihat $LOG"
+  fi
+
+  [ -f "$QUEUE" ] || break
+done
