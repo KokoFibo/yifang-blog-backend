@@ -15,6 +15,7 @@ use App\Http\Controllers\MediaController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
+use App\Http\Controllers\TrashController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserManualController;
 use Illuminate\Support\Facades\Route;
@@ -80,6 +81,19 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::put('/media/{media}', [MediaController::class, 'update'])->name('media.update');
         });
         Route::delete('/media/{media}', [MediaController::class, 'destroy'])->middleware('perm:media.manage')->name('media.destroy');
+
+        // Trash artikel dan gambar
+        Route::middleware('perm:posts.delete,media.manage')->group(function () {
+            Route::get('/trash', [TrashController::class, 'index'])->name('trash.index');
+        });
+        Route::put('/trash/posts/{post}/restore', [TrashController::class, 'restorePost'])
+            ->whereNumber('post')->middleware('perm:posts.delete')->name('trash.posts.restore');
+        Route::delete('/trash/posts/{post}', [TrashController::class, 'destroyPost'])
+            ->whereNumber('post')->middleware('perm:posts.delete')->name('trash.posts.destroy');
+        Route::put('/trash/media/{media}/restore', [TrashController::class, 'restoreMedia'])
+            ->whereNumber('media')->middleware('perm:media.manage')->name('trash.media.restore');
+        Route::delete('/trash/media/{media}', [TrashController::class, 'destroyMedia'])
+            ->whereNumber('media')->middleware('perm:media.manage')->name('trash.media.destroy');
 
         // Pengguna, peran, aktivitas
         Route::middleware('perm:users.manage')->group(function () {

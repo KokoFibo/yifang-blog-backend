@@ -192,5 +192,14 @@
     "ANTHROPIC_API_KEY ditolak (salah/kedaluwarsa).": "ANTHROPIC_API_KEY was rejected or expired.",
     "Kuota/limit layanan AI tercapai, coba beberapa saat lagi.": "The AI service quota or limit was reached. Try again shortly.",
     "Layanan AI menolak permintaan (:status).": "The AI service rejected the request (:status).",
-    "Artikel terlalu panjang untuk diterjemahkan sekaligus. Bagi menjadi dua artikel atau terjemahkan manual.": "The article is too long to translate at once. Split it or translate manually."
+    "Artikel terlalu panjang untuk diterjemahkan sekaligus. Bagi menjadi dua artikel atau terjemahkan manual.": "The article is too long to translate at once. Split it or translate manually.",
+    "Artikel dipulihkan sebagai draft.": "Article restored as a draft.",
+    "Artikel dihapus permanen. :deleted gambar dihapus, :shared gambar bersama dipertahankan.": "Article permanently deleted. :deleted image(s) removed and :shared shared image(s) retained.",
+    "Sebagian file storage gagal dihapus.": "Some storage files could not be deleted.",
+    "Gambar dipulihkan.": "Image restored.",
+    "Gambar masih dipakai artikel dan tidak boleh dihapus permanen.": "The image is still used by articles and cannot be permanently deleted.",
+    "Sebagian file gambar gagal dihapus dari storage.": "Some image files could not be deleted from storage.",
+    "Gambar dihapus permanen dari database dan storage.": "Image permanently deleted from the database and storage.",
+    "Hanya Developer dan Super Admin yang dapat menghapus permanen.": "Only Developer and Super Admin can permanently delete.",
+    "Gambar dipindahkan ke Trash. File storage tetap tersimpan.": "Image moved to Trash. The storage file remains."
 }

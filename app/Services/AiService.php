@@ -13,6 +13,14 @@ class AiService
 {
     private const TOO_LONG = 'Artikel terlalu panjang untuk diterjemahkan sekaligus. Bagi menjadi dua artikel atau terjemahkan manual.';
 
+    private const BRAND_GLOSSARY = <<<'TXT'
+Brand terminology:
+- When the target or output language is Simplified Chinese, translate "Yifang Group" as "易方集团" and standalone "Yifang" as "易方".
+- Never translate the Yifang brand as "一方" or "亿方".
+- When the target or output language is English, keep "Yifang Group" and "Yifang" unchanged.
+- Never change Yifang or Yifang Group inside URLs, Markdown link destinations, image paths, slugs, filenames, or HTML attribute values.
+TXT;
+
     private const TRANSLATE_SYSTEM = <<<'TXT'
 You are a professional translator and SEO copywriter for Yifang Group, an Indonesia-based group of Chinese-invested companies (manufacturing, electric vehicles, Mandarin education, recruitment).
 Translate the blog article the user provides from English (it may contain Indonesian names or terms) into natural, fluent Simplified Chinese (zh-CN) for Chinese-speaking readers.
@@ -95,7 +103,7 @@ TXT;
 
         // Simplified Chinese butuh token lebih banyak per kata English; beri ruang cukup
         $maxTokens = (int) min(32000, max(3000, ceil(strlen($in['body']) * 1.2)));
-        $out = $this->call(self::TRANSLATE_SYSTEM, $user, $maxTokens);
+        $out = $this->call(self::TRANSLATE_SYSTEM."\n\n".self::BRAND_GLOSSARY, $user, $maxTokens);
 
         $body = preg_match('/<body>(.*)<\/body>/s', $out, $m) ? $this->stripFence(trim($m[1])) : '';
         $title = $this->tag('title', $out);
@@ -121,7 +129,7 @@ TXT;
         $user = "<language>{$language}</language>\n<category>{$category}</category>\n<title>{$title}</title>\n<article>\n"
             .mb_substr($body, 0, 4000)."\n</article>";
 
-        $text = trim($this->call(self::DESC_SYSTEM, $user, 400));
+        $text = trim($this->call(self::DESC_SYSTEM."\n\n".self::BRAND_GLOSSARY, $user, 400));
 
         return trim($text, "\"“”' ");
     }
@@ -134,7 +142,7 @@ TXT;
             ."<target_language>{$targetName}</target_language>\n"
             ."<category_name>{$name}</category_name>";
 
-        $text = $this->call(self::CATEGORY_SYSTEM, $user, 120);
+        $text = $this->call(self::CATEGORY_SYSTEM."\n\n".self::BRAND_GLOSSARY, $user, 120);
         $text = trim(strip_tags($text), " \t\n\r\0\x0B\"“”'");
         $text = mb_substr($text, 0, 60);
         if ($text === '') {

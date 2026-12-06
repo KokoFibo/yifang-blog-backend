@@ -16,7 +16,8 @@ class PostService
 {
     public function __construct(
         private CategoryService $categories,
-        private ArticleFormatSynchronizer $formats
+        private ArticleFormatSynchronizer $formats,
+        private MediaUsageService $mediaUsage
     ) {}
 
     /** Tanggal hari ini menurut zona waktu editor (WIB), untuk tanggal terbit/diperbarui. */
@@ -92,15 +93,65 @@ class PostService
     }
 
     /** Soft delete; slug dilepas agar bisa dipakai lagi. Data tetap ada di database. */
-    public function delete(Post $post): void
+    public function delete(Post $post, ?User $user = null): void
     {
-        DB::transaction(function () use ($post) {
+        DB::transaction(function () use ($post, $user) {
             $post->forceFill([
                 'status' => 'draft',
                 'slug' => mb_substr($post->slug, 0, 150).'~del'.$post->id,
+                'updated_by' => $user?->id,
             ])->save();
             $post->delete();
         });
+    }
+
+    public function restore(Post $post, User $user): Post
+    {
+        return DB::transaction(function () use ($post, $user) {
+            $base = preg_replace('/~del'.preg_quote((string) $post->id, '/').'$/', '', $post->slug) ?: $post->slug;
+            $slug = $base;
+            for ($i = 2; Post::withTrashed()->where('lang', $post->lang)->where('slug', $slug)->where('id', '<>', $post->id)->exists(); $i++) {
+                $slug = "{$base}-{$i}";
+            }
+
+            $post->restore();
+            $post->forceFill([
+                'slug' => $slug,
+                'status' => 'draft',
+                'updated_by' => $user->id,
+            ])->save();
+
+            return $post->refresh();
+        });
+    }
+
+    /**
+     * Hapus artikel permanen dan hanya hapus gambar yang tidak dipakai artikel lain.
+     *
+     * @return array{images_deleted:int,images_shared:int,storage_errors:int}
+     */
+    public function purge(Post $post): array
+    {
+        $result = ['images_deleted' => 0, 'images_shared' => 0, 'storage_errors' => 0];
+
+        foreach ($this->mediaUsage->referencedBy($post) as $media) {
+            if ($this->mediaUsage->usageCount($media, $post->id) > 0) {
+                $result['images_shared']++;
+                continue;
+            }
+
+            $errors = $this->mediaUsage->purge($media);
+            if ($errors) {
+                $result['storage_errors']++;
+            } else {
+                $result['images_deleted']++;
+            }
+        }
+
+        $post->categories()->detach();
+        $post->forceDelete();
+
+        return $result;
     }
 
     /** @return array{slug:string, changed:bool} */

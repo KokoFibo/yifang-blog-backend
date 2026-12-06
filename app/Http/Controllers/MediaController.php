@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Media;
-use App\Models\Post;
 use App\Services\AuditLogger;
 use App\Services\MediaStorage;
+use App\Services\MediaUsageService;
 use App\Support\Toast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,7 +14,11 @@ use Inertia\Response;
 
 class MediaController extends Controller
 {
-    public function __construct(private MediaStorage $storage, private AuditLogger $audit) {}
+    public function __construct(
+        private MediaStorage $storage,
+        private MediaUsageService $usage,
+        private AuditLogger $audit
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -34,7 +38,7 @@ class MediaController extends Controller
 
         return Inertia::render('Media/Index', [
             'media' => [
-                'data' => $page->getCollection()->map(fn (Media $m) => $m->toDto() + ['usage' => $this->usage($m)])->all(),
+                'data' => $page->getCollection()->map(fn (Media $m) => $m->toDto() + ['usage' => $this->usage->usageCount($m)])->all(),
                 'total' => $page->total(),
                 'page' => $page->currentPage(),
                 'per_page' => $page->perPage(),
@@ -55,48 +59,9 @@ class MediaController extends Controller
 
     public function destroy(Request $request, Media $media): RedirectResponse
     {
-        $usage = $this->usage($media);
-        if ($usage > 0 && ! $request->boolean('force')) {
-            return back()->with('toast', Toast::warn(__('Gambar ini dipakai di :count artikel. Hapus paksa bila yakin.', ['count' => $usage]), 'Masih dipakai'));
-        }
-
-        foreach ($this->keys($media) as $key) {
-            try {
-                $this->storage->delete($key);
-            } catch (\Throwable $e) {
-                report($e); // file gagal dihapus tidak boleh menahan penghapusan catatan
-            }
-        }
         $media->delete();
         $this->audit->log($request->user(), 'media.delete', 'media', $media->id, $media->storage_key);
 
-        return back()->with('toast', Toast::success('Gambar dihapus.'));
-    }
-
-    /** @return string[] kunci file utama + semua varian */
-    private function keys(Media $media): array
-    {
-        $keys = [$media->storage_key];
-        foreach ((array) $media->variants as $v) {
-            if (! empty($v['key'])) {
-                $keys[] = $v['key'];
-            }
-        }
-
-        return array_values(array_unique($keys));
-    }
-
-    /** Jumlah artikel (belum dihapus) yang memakai gambar ini, termasuk variannya. */
-    private function usage(Media $media): int
-    {
-        $stem = preg_replace('/\.webp$/', '', $media->storage_key);
-
-        return Post::query()->where(function ($q) use ($stem) {
-            $like = '%'.addcslashes($stem, '%_\\').'%';
-            $q->where('body', 'like', $like)
-                ->orWhere('cover_url', 'like', $like)
-                ->orWhere('cover_og_url', 'like', $like)
-                ->orWhere('og_url', 'like', $like);
-        })->count();
+        return back()->with('toast', Toast::success('Gambar dipindahkan ke Trash. File storage tetap tersimpan.'));
     }
 }
