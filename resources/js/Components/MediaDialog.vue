@@ -8,6 +8,7 @@ import { useI18n } from "@/lib/i18n";
 export interface PickedImage {
   id: number;
   url: string;
+  previewUrl?: string;
   alt: string;
   align: "left" | "center" | "right";
   /** untuk gambar di dalam artikel */
@@ -126,6 +127,7 @@ function finish(m: any, inline?: Partial<PickedImage>) {
   emit("pick", {
     id: m.id,
     url: m.url,
+    previewUrl: m.preview_url ?? m.url,
     alt: alt.value.trim(),
     align: align.value,
     inlineUrl: inline?.inlineUrl ?? m.url,
@@ -224,7 +226,7 @@ function useSelected() {
               :class="selected?.id === m.id ? 'ring-brand' : 'ring-transparent hover:ring-slate-300'"
               @click="(selected = m), (alt = alt || m.alt || '')"
             >
-              <img :src="m.url" :alt="m.alt ?? ''" loading="lazy" class="h-full w-full object-cover" />
+              <img :src="m.preview_url ?? m.url" :srcset="m.preview_srcset ?? undefined" :alt="m.alt ?? ''" loading="lazy" class="h-full w-full object-cover" />
             </button>
           </div>
           <div v-if="selected" class="mt-4 space-y-4 border-t border-slate-100 pt-4">

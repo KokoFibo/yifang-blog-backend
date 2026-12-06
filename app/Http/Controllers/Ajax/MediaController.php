@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Media;
 use App\Services\AuditLogger;
 use App\Services\ImageProcessor;
+use App\Services\MediaStorage;
 use App\Support\Text;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,7 +14,7 @@ use Illuminate\Http\Request;
 /** Endpoint JSON untuk perpustakaan media di editor artikel (dialog pilih/unggah gambar). */
 class MediaController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, MediaStorage $storage): JsonResponse
     {
         $limit = min(60, max(1, (int) $request->query('limit', 24)));
         $offset = max(0, (int) $request->query('offset', 0));
@@ -28,12 +29,18 @@ class MediaController extends Controller
         }
 
         $total = (clone $query)->count();
-        $items = $query->skip($offset)->take($limit)->get()->map(fn (Media $m) => $m->toDto())->all();
+        $items = $query->skip($offset)->take($limit)->get()->map(function (Media $m) use ($storage): array {
+            $item = $m->toDto();
+            $item['preview_url'] = $storage->signedUrl($item['url']);
+            $item['preview_srcset'] = $storage->signedSrcset($item['srcset']);
+
+            return $item;
+        })->all();
 
         return response()->json(['items' => $items, 'total' => $total]);
     }
 
-    public function store(Request $request, ImageProcessor $images, AuditLogger $audit): JsonResponse
+    public function store(Request $request, ImageProcessor $images, AuditLogger $audit, MediaStorage $storage): JsonResponse
     {
         $data = $request->validate([
             'file' => ['required', 'file', 'max:12288'],
@@ -58,6 +65,9 @@ class MediaController extends Controller
         };
         $result = $images->process($input, $base, $data['kind'], $alt, $request->user(), $targetWidth);
         $audit->log($request->user(), 'media.upload', 'media', $result['id'], $base);
+
+        $result['preview_url'] = $storage->signedUrl($result['url'] ?? null);
+        $result['preview_srcset'] = $storage->signedSrcset($result['srcset'] ?? null);
 
         return response()->json($result, 201);
     }

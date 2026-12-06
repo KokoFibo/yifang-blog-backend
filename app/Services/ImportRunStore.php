@@ -319,6 +319,7 @@ class ImportRunStore
         }
 
         $process = Process::fromShellCommandline($cmd, base_path(), $this->databaseEnvironment());
+        $process->disableOutput();
         $process->setTimeout(20);
         $process->run(); // shell langsung kembali; impor berjalan sendiri
     }

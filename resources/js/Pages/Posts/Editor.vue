@@ -7,7 +7,6 @@ import RichEditor from '@/Components/RichEditor.vue';
 import MediaDialog from '@/Components/MediaDialog.vue';
 import PostPreview from '@/Components/PostPreview.vue';
 import { useNotify } from '@/composables/useNotify';
-import { useBuild } from '@/composables/useBuild';
 import { get, post, qs } from '@/lib/http';
 import { autoDescription, slugForLang, slugifyHan, zhSlug } from '@/lib/seo-text';
 import { fmtDateTime, htmlToText, isAscii, previewUrl, todayISO } from '@/lib/format';
@@ -25,7 +24,6 @@ const props = defineProps({
 const page = usePage();
 const notify = useNotify();
 const confirm = useConfirm();
-const build = useBuild();
 const { t } = useI18n();
 
 const frontendUrl = computed(() => page.props.app.frontendUrl);
@@ -77,6 +75,8 @@ const blank = () => ({
 
 const form = useForm(blank());
 const editor = ref();
+const coverPreview = ref('');
+const ogPreview = ref('');
 const slugAuto = ref(true);
 const slugSuggestion = ref('');
 const saving = ref(false);
@@ -111,6 +111,8 @@ function load() {
     form.defaults(data);
     form.reset();
     form.clearErrors();
+    coverPreview.value = p?.cover_preview_url || data.cover_url || '';
+    ogPreview.value = p?.og_preview_url || p?.cover_og_preview_url || data.og_url || data.cover_og_url || '';
 }
 load();
 
@@ -263,11 +265,13 @@ function openMedia(mode, file = null) {
 function onPick(img) {
     if (media.mode === 'cover') {
         form.cover_url = img.url;
+        coverPreview.value = img.previewUrl || img.url;
         form.cover_alt = img.alt || form.cover_alt;
         form.cover_srcset = img.srcset ?? '';
         form.cover_og_url = img.ogUrl ?? '';
     } else if (media.mode === 'og') {
         form.og_url = img.url;
+        ogPreview.value = img.previewUrl || img.url;
     } else {
         editor.value?.insertImage({
             src: img.inlineUrl,
@@ -282,6 +286,8 @@ function onPick(img) {
 }
 function clearCover() {
     Object.assign(form, { cover_url: '', cover_alt: '', cover_srcset: '', cover_og_url: '' });
+    coverPreview.value = '';
+    ogPreview.value = '';
 }
 function openPreview() {
     preview.html = editor.value?.getHTML() ?? form.body;
@@ -291,19 +297,13 @@ function openPreview() {
 // ------------------------------------------------------------------ simpan
 function submit(status) {
     const next = status ?? form.status;
-    const before = wasPublished.value;
-
     form.transform((d) => ({ ...d, status: next, lang: lang.value, format: 'html', body: editor.value?.getHTML() ?? d.body }));
 
     const opts = {
         preserveScroll: true,
         onStart: () => (saving.value = true),
         onFinish: () => (saving.value = false),
-        onSuccess: () => {
-            load();
-            // Perubahan yang menyentuh situs publik: bangun ulang otomatis
-            if (props.abilities.rebuild && (next === 'published' || before)) build.trigger();
-        },
+        onSuccess: () => load(),
         onError: (errs) => notify.warn(Object.values(errs)[0] ?? t('Check the form fields.'), t('Could not save')),
     };
 
@@ -575,7 +575,7 @@ const statusTag = computed(() =>
             <section class="card card-pad space-y-3">
                 <h3 class="section-title">{{ t('Cover image') }}</h3>
                 <div v-if="form.cover_url" class="group relative overflow-hidden rounded-xl bg-slate-100">
-                    <img :src="previewUrl(form.cover_url, frontendUrl)" :alt="form.cover_alt" class="aspect-[16/9] w-full object-cover" />
+                    <img :src="coverPreview || previewUrl(form.cover_url, frontendUrl)" :alt="form.cover_alt" class="aspect-[16/9] w-full object-cover" />
                     <div class="absolute inset-0 flex items-end justify-end gap-1.5 bg-gradient-to-t from-black/50 to-transparent p-2 opacity-0 transition group-hover:opacity-100">
                         <Button :label="t('Replace')" size="small" severity="secondary" @click="openMedia('cover')" />
                         <Button icon="pi pi-times" size="small" severity="danger" @click="clearCover" />
@@ -597,8 +597,8 @@ const statusTag = computed(() =>
                     </div>
                     <p class="hint">{{ ogIsCustom ? t('Custom social image. It stays unchanged when the cover changes.') : t('Automatic: follows the headline cover image.') }}</p>
                     <div v-if="effectiveOgUrl" class="mt-2 flex items-center gap-2">
-                        <img :src="previewUrl(effectiveOgUrl, frontendUrl)" alt="" class="h-12 rounded-md object-cover" />
-                        <button v-if="ogIsCustom" type="button" class="text-xs font-semibold text-slate-400 hover:text-red-600" @click="form.og_url = ''">{{ t('Use headline image') }}</button>
+                        <img :src="ogPreview || previewUrl(effectiveOgUrl, frontendUrl)" alt="" class="h-12 rounded-md object-cover" />
+                        <button v-if="ogIsCustom" type="button" class="text-xs font-semibold text-slate-400 hover:text-red-600" @click="(form.og_url = ''), (ogPreview = coverPreview)">{{ t('Use headline image') }}</button>
                     </div>
                 </div>
             </section>
@@ -674,7 +674,7 @@ const statusTag = computed(() =>
         :title="form.title"
         :description="form.description"
         :html="preview.html"
-        :cover-url="form.cover_url"
+        :cover-url="coverPreview || form.cover_url"
         :cover-alt="form.cover_alt"
         :categories="form.tags"
         :pub-date="form.pub_date"

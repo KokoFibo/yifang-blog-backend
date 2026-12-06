@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Services\AiService;
 use App\Services\AuditLogger;
-use App\Services\BuildService;
 use App\Services\CategoryService;
 use App\Support\Toast;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +17,6 @@ class CategoryController extends Controller
     public function __construct(
         private CategoryService $categories,
         private AuditLogger $audit,
-        private BuildService $build,
         private AiService $ai
     ) {}
 
@@ -49,7 +47,6 @@ class CategoryController extends Controller
         ]);
         $category = $this->categories->create($data);
         $this->audit->log($request->user(), 'category.create', 'category', $category->id, $category->name_en ?: $category->name_zh);
-        $this->queueRebuild();
 
         return back()->with('toast', Toast::success('Kategori ditambahkan.'));
     }
@@ -65,7 +62,6 @@ class CategoryController extends Controller
         ]);
         $this->categories->update($category, $data);
         $this->audit->log($request->user(), 'category.update', 'category', $category->id, $category->name_en ?: $category->name_zh);
-        $this->queueRebuild();
 
         return back()->with('toast', Toast::success('Kategori diperbarui.'));
     }
@@ -81,17 +77,7 @@ class CategoryController extends Controller
 
         $category->delete();
         $this->audit->log($request->user(), 'category.delete', 'category', $category->id, $name);
-        $this->queueRebuild();
 
         return back()->with('toast', Toast::success('Kategori dihapus.'));
-    }
-
-    private function queueRebuild(): void
-    {
-        try {
-            $this->build->trigger();
-        } catch (\Throwable $e) {
-            report($e);
-        }
     }
 }

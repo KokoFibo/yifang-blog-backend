@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Category;
+use App\Models\Media;
 use App\Models\Post;
 use App\Support\HtmlSanitizer;
 use App\Support\Text;
@@ -27,7 +28,11 @@ class BlogImporter
 
     private int $createdCategories = 0;
 
-    public function __construct(private CategoryService $categories, private ImageProcessor $images) {}
+    public function __construct(
+        private CategoryService $categories,
+        private ImageProcessor $images,
+        private MediaStorage $storage
+    ) {}
 
     // ------------------------------------------------------------------ discover
 
@@ -205,7 +210,8 @@ class BlogImporter
         ];
         $this->createdCategories = 0;
 
-        $imageTotal = $uploadImages ? count($plan['refs']) : 0;
+        $cachedImages = $plan['refs'] ? $this->cachedImages($plan['refs']) : [];
+        $imageTotal = $uploadImages ? count($plan['refs']) : count($cachedImages);
         $scope = $total > 0
             ? "{$total} artikel".($imageTotal ? " dan {$imageTotal} gambar" : '')
             : "{$imageTotal} gambar";
@@ -217,6 +223,18 @@ class BlogImporter
         $imageMap = [];
         if ($uploadImages && $plan['refs']) {
             $imageMap = $this->uploadImages($plan['refs'], $disc['images'], $opts['map_file'] ?? null, $c, $report);
+        } elseif ($cachedImages) {
+            $imageMap = $cachedImages;
+            $c['images_total'] = count($cachedImages);
+            $c['images_done'] = count($cachedImages);
+            $report('images', $c, ['info', __('Menggunakan :count gambar yang sudah ada di penyimpanan.', ['count' => count($cachedImages)])]);
+        }
+        if ($imageMap) {
+            $this->registerImages($imageMap, $plan['refs']);
+            if (! empty($opts['map_file'])) {
+                File::ensureDirectoryExists(dirname($opts['map_file']));
+                file_put_contents($opts['map_file'], json_encode($imageMap, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
+            }
         }
 
         // 2) artikel + kategori
@@ -350,7 +368,7 @@ class BlogImporter
             foreach ($selected[$lang] as $slug => $it) {
                 if ($it['image'] && str_starts_with($it['image'], '/images/blogs/')) {
                     // sampul: bila gambar yang sama dipakai juga di isi, tetap diproses sebagai "cover" (ada varian OG)
-                    $refs[$it['image']] = ['kind' => 'cover', 'base' => $slug, 'alt' => $it['title']];
+                    $refs[$this->canonicalImageRef($it['image'])] = ['kind' => 'cover', 'base' => $slug, 'alt' => $it['title']];
                 }
             }
         }
@@ -358,7 +376,8 @@ class BlogImporter
             foreach ($selected[$lang] as $slug => $it) {
                 if (preg_match_all('~(?:!\[([^\]]*)\]\(|src=["\'])(/images/blogs/[^)"\'\s]+)~', $it['body'], $mm, PREG_SET_ORDER)) {
                     foreach ($mm as $m) {
-                        $refs[$m[2]] ??= ['kind' => 'inline', 'base' => $slug, 'alt' => trim($m[1]) !== '' ? trim($m[1]) : $it['title']];
+                        $ref = $this->canonicalImageRef($m[2]);
+                        $refs[$ref] ??= ['kind' => 'inline', 'base' => $slug, 'alt' => trim($m[1]) !== '' ? trim($m[1]) : $it['title']];
                     }
                 }
             }
@@ -379,7 +398,7 @@ class BlogImporter
         foreach ($images as $file) {
             $stem = pathinfo(basename($file), PATHINFO_FILENAME);
             $alt = Text::cleanName(str_replace(['-', '_'], ' ', $stem)) ?: $stem;
-            $refs[$file] = [
+            $refs['/images/blogs/'.basename(str_replace('\\', '/', $file))] = [
                 'kind' => 'inline',
                 'base' => $stem,
                 'alt' => $alt,
@@ -399,9 +418,14 @@ class BlogImporter
      */
     private function uploadImages(array $refs, array $index, ?string $mapFile, array &$c, callable $report): array
     {
-        $map = [];
+        $map = $this->cachedImages($refs);
         if ($mapFile && is_file($mapFile)) {
-            $map = json_decode((string) file_get_contents($mapFile), true) ?: [];
+            $saved = json_decode((string) file_get_contents($mapFile), true) ?: [];
+            $normalized = [];
+            foreach ($saved as $path => $image) {
+                $normalized[$this->canonicalImageRef($path)] = $image;
+            }
+            $map = array_merge($map, $normalized);
         }
         if ($mapFile) {
             File::ensureDirectoryExists(dirname($mapFile));
@@ -464,7 +488,82 @@ class BlogImporter
             $report('images', $c, ['info', __('Gambar: :name', ['name' => basename($path)])]);
         }
 
+        $this->saveImageCatalog(array_merge($this->loadImageCatalog(), $map));
+
         return $map;
+    }
+
+    private function canonicalImageRef(string $path): string
+    {
+        if (str_starts_with($path, '/images/blogs/')) {
+            return $path;
+        }
+
+        return '/images/blogs/'.basename(str_replace('\\', '/', $path));
+    }
+
+    /** @return array<string,array<string,mixed>> */
+    private function cachedImages(array $refs): array
+    {
+        return array_intersect_key($this->loadImageCatalog(), $refs);
+    }
+
+    /** @return array<string,array<string,mixed>> */
+    private function loadImageCatalog(): array
+    {
+        $file = storage_path('app/private/image-catalog.json');
+        $catalog = is_file($file) ? (json_decode((string) file_get_contents($file), true) ?: []) : [];
+
+        if (! $catalog) {
+            foreach (File::glob(storage_path('app/private/imports/*/images-map.json')) ?: [] as $mapFile) {
+                $saved = json_decode((string) file_get_contents($mapFile), true) ?: [];
+                foreach ($saved as $path => $image) {
+                    $catalog[$this->canonicalImageRef($path)] = $image;
+                }
+            }
+            if ($catalog) {
+                $this->saveImageCatalog($catalog);
+            }
+        }
+
+        return $catalog;
+    }
+
+    private function saveImageCatalog(array $catalog): void
+    {
+        $file = storage_path('app/private/image-catalog.json');
+        File::ensureDirectoryExists(dirname($file));
+        file_put_contents($file, json_encode($catalog, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
+    }
+
+    private function registerImages(array $images, array $refs): void
+    {
+        foreach ($images as $ref => $image) {
+            $key = $this->storage->keyFromUrl($image['url'] ?? null);
+            if (! $key && is_string($image['url'] ?? null)) {
+                $key = ltrim((string) parse_url($image['url'], PHP_URL_PATH), '/');
+            }
+            if (! $key) {
+                continue;
+            }
+
+            $media = Media::withTrashed()->updateOrCreate(
+                ['storage_key' => $key],
+                [
+                    'url' => $image['url'],
+                    'kind' => ($refs[$ref]['kind'] ?? null) === 'cover' ? 'cover' : 'inline',
+                    'alt' => $refs[$ref]['alt'] ?? basename($ref),
+                    'width' => $image['inline_width'] ?? null,
+                    'height' => $image['inline_height'] ?? null,
+                    'srcset' => $image['inline_srcset'] ?? $image['srcset'] ?? null,
+                    'og_url' => $image['og_url'] ?? null,
+                    'variants' => [],
+                ]
+            );
+            if ($media->trashed()) {
+                $media->restore();
+            }
+        }
     }
 
     /** Ganti src gambar lokal di isi artikel dengan URL storage (+ srcset/ukuran bila ada). */
