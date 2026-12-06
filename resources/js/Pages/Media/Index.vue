@@ -53,18 +53,15 @@ function copyUrl(url) {
     navigator.clipboard?.writeText(url).then(() => notify.ok(t('Image link copied.')));
 }
 function remove(m) {
-    const inUse = m.usage > 0;
     confirm.require({
-        header: inUse ? t('Image is still in use') : t('Delete image?'),
-        message: inUse
-            ? t('This image is used in {count} article(s). Deleting it will remove it from those articles. Delete anyway?', { count: m.usage })
-            : t('The image file and all variants will be permanently deleted.'),
-        icon: inUse ? 'pi pi-exclamation-triangle' : 'pi pi-trash',
+        header: t('Delete image?'),
+        message: t('Image will be moved to Trash. The storage file remains until permanent deletion.'),
+        icon: 'pi pi-trash',
         rejectProps: { label: t('Cancel'), severity: 'secondary', outlined: true },
-        acceptProps: { label: inUse ? t('Force delete') : t('Delete'), severity: 'danger' },
+        acceptProps: { label: t('Delete'), severity: 'danger' },
         accept: () => {
             detail.open = false;
-            router.delete(`/media/${m.id}${qs({ force: inUse ? 1 : '' })}`, { preserveScroll: true });
+            router.delete(`/media/${m.id}`, { preserveScroll: true });
         },
     });
 }

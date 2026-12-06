@@ -37,6 +37,7 @@ const groups = computed(() =>
             items: [
                 { label: t('Categories'), icon: 'pi-tags', href: '/categories', show: can('categories.manage') },
                 { label: t('Images'), icon: 'pi-images', href: '/media', show: canAny(['media.upload', 'media.manage']) },
+                { label: t('Trash'), icon: 'pi-trash', href: '/trash', show: canAny(['posts.delete', 'media.manage']) },
             ],
         },
         {

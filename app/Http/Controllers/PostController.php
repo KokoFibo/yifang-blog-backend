@@ -187,7 +187,7 @@ class PostController extends Controller
         $this->authorizeEdit($user, $post);
 
         $title = $post->title;
-        $this->posts->delete($post);
+        $this->posts->delete($post, $user);
         $this->audit->log($user, 'post.delete', 'post', $post->id, $title);
 
         return redirect()->route('posts.index')->with('toast', Toast::success('Artikel dihapus.'));

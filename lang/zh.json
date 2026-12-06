@@ -191,5 +191,14 @@
     "ANTHROPIC_API_KEY ditolak (salah/kedaluwarsa).": "ANTHROPIC_API_KEY 被拒绝或已过期。",
     "Kuota/limit layanan AI tercapai, coba beberapa saat lagi.": "已达到 AI 服务配额或限制，请稍后重试。",
     "Layanan AI menolak permintaan (:status).": "AI 服务拒绝了请求（:status）。",
-    "Artikel terlalu panjang untuk diterjemahkan sekaligus. Bagi menjadi dua artikel atau terjemahkan manual.": "文章过长，无法一次翻译。请拆分或手动翻译。"
+    "Artikel terlalu panjang untuk diterjemahkan sekaligus. Bagi menjadi dua artikel atau terjemahkan manual.": "文章过长，无法一次翻译。请拆分或手动翻译。",
+    "Artikel dipulihkan sebagai draft.": "文章已恢复为草稿。",
+    "Artikel dihapus permanen. :deleted gambar dihapus, :shared gambar bersama dipertahankan.": "文章已永久删除。已删除 :deleted 张图片，保留了 :shared 张共享图片。",
+    "Sebagian file storage gagal dihapus.": "部分存储文件无法删除。",
+    "Gambar dipulihkan.": "图片已恢复。",
+    "Gambar masih dipakai artikel dan tidak boleh dihapus permanen.": "图片仍被文章使用，不能永久删除。",
+    "Sebagian file gambar gagal dihapus dari storage.": "部分图片文件无法从存储中删除。",
+    "Gambar dihapus permanen dari database dan storage.": "图片已从数据库和存储中永久删除。",
+    "Hanya Developer dan Super Admin yang dapat menghapus permanen.": "只有开发者和超级管理员可以永久删除。",
+    "Gambar dipindahkan ke Trash. File storage tetap tersimpan.": "图片已移至回收站，存储文件仍然保留。"
 }
