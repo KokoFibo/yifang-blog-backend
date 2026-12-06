@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# CONTOH skrip build ulang situs statis Astro. Salin ke repo frontend (mis. scripts/rebuild.sh) setelah
+# CONTOH skrip build ulang kode situs Astro SSR. Salin ke repo frontend (mis. scripts/rebuild.sh) setelah
 # frontend diintegrasikan dengan API backend, lalu isi FRONTEND_REBUILD_CMD di .env backend, mis.:
 #   FRONTEND_REBUILD_CMD="bash /var/www/yifang-frontend/scripts/rebuild.sh"
 #
-# Cara kerja: build ke folder release baru -> ganti symlink "current" secara atomik (nginx melayani
-# folder current). Status ditulis ke FRONTEND_STATUS_FILE; bila ada permintaan baru saat build berjalan,
+# Cara kerja: build ke folder release baru -> ganti symlink "current" -> restart service Node.
+# Nginx mem-proxy request ke service Node, bukan melayani folder current sebagai static root.
+# Status ditulis ke FRONTEND_STATUS_FILE; bila ada permintaan baru saat build berjalan,
 # FRONTEND_QUEUE_FILE dibuat dan build diulang. Kedua variabel diisi otomatis oleh backend.
 #
 # Astro membaca artikel dari API backend saat build. Variabel yang dibutuhkan (isi di sini atau di .env frontend):
@@ -15,6 +16,7 @@ set -uo pipefail
 APP_DIR="${APP_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 RELEASES_DIR="${RELEASES_DIR:-$APP_DIR/releases}"
 KEEP_RELEASES="${KEEP_RELEASES:-3}"
+RESTART_CMD="${FRONTEND_RESTART_CMD:-}"
 DATA_DIR="${DATA_DIR:-$APP_DIR/.build-data}"
 STATUS="${FRONTEND_STATUS_FILE:-$DATA_DIR/build-status.json}"
 QUEUE="${FRONTEND_QUEUE_FILE:-$DATA_DIR/rebuild.queued}"
@@ -42,11 +44,21 @@ while true; do
   write_status building "$START" "" "Sedang membangun situs…"
   OUT="$RELEASES_DIR/$(date +%Y%m%d%H%M%S)"
 
-  if BUILD_OUT_DIR="$OUT" npm run build >"$LOG" 2>&1; then
+  if BUILD_OUT_DIR="$OUT" npm run build >>"$LOG" 2>&1; then
+    PREVIOUS="$(readlink -f "$RELEASES_DIR/current" 2>/dev/null || true)"
     ln -sfn "$OUT" "$RELEASES_DIR/current.tmp"
     mv -Tf "$RELEASES_DIR/current.tmp" "$RELEASES_DIR/current"
-    ls -1dt "$RELEASES_DIR"/20* 2>/dev/null | tail -n +$((KEEP_RELEASES + 1)) | xargs -r rm -rf
-    write_status done "$START" "$(now)" "Situs berhasil diperbarui"
+
+    if [ -n "$RESTART_CMD" ] && bash -c "$RESTART_CMD" >>"$LOG" 2>&1; then
+      ls -1dt "$RELEASES_DIR"/20* 2>/dev/null | tail -n +$((KEEP_RELEASES + 1)) | xargs -r rm -rf
+      write_status done "$START" "$(now)" "Situs berhasil diperbarui"
+    else
+      if [ -n "$PREVIOUS" ]; then
+        ln -sfn "$PREVIOUS" "$RELEASES_DIR/current.tmp"
+        mv -Tf "$RELEASES_DIR/current.tmp" "$RELEASES_DIR/current"
+      fi
+      write_status error "$START" "$(now)" "Build selesai tetapi service Node gagal di-restart - lihat $LOG"
+    fi
   else
     rm -rf "$OUT"
     write_status error "$START" "$(now)" "Build gagal - lihat $LOG"

@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\AiService;
 use App\Services\AuditLogger;
 use App\Services\BuildService;
+use App\Services\MediaStorage;
 use App\Services\PostService;
 use App\Support\Toast;
 use Illuminate\Http\RedirectResponse;
@@ -19,7 +20,11 @@ use Inertia\Response;
 
 class PostController extends Controller
 {
-    public function __construct(private PostService $posts, private AuditLogger $audit) {}
+    public function __construct(
+        private PostService $posts,
+        private AuditLogger $audit,
+        private MediaStorage $media
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -78,7 +83,7 @@ class PostController extends Controller
                 'title' => $p->title,
                 'status' => $p->status,
                 'pub_date' => $p->pub_date?->format('Y-m-d'),
-                'cover_url' => $p->cover_url,
+                'cover_url' => $this->media->signedUrl($p->cover_url),
                 'category' => $p->categories->first()?->nameFor($p->lang),
                 'creator' => $p->creator?->name,
                 'updater' => $p->updater?->name,
@@ -228,10 +233,14 @@ class PostController extends Controller
             'updated_date' => $p->updated_date?->format('Y-m-d'),
             'author_name' => $p->author_name,
             'cover_url' => $p->cover_url,
+            'cover_preview_url' => $this->media->signedUrl($p->cover_url),
+            'cover_preview_srcset' => $this->media->signedSrcset($p->cover_srcset),
             'cover_alt' => $p->cover_alt,
             'cover_srcset' => $p->cover_srcset,
             'cover_og_url' => $p->cover_og_url,
+            'cover_og_preview_url' => $this->media->signedUrl($p->cover_og_url),
             'og_url' => $p->og_url,
+            'og_preview_url' => $this->media->signedUrl($p->og_url),
             'tags' => $p->tagNames(),
             'updated_at' => $p->updated_at?->toIso8601String(),
         ];
