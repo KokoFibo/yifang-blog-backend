@@ -45,6 +45,14 @@ Write ONE meta description in the same language as the article.
 Output ONLY the description text.
 TXT;
 
+    private const CATEGORY_SYSTEM = <<<'TXT'
+You translate concise blog category names for Yifang Group.
+Translate only the category name between English and Simplified Chinese.
+Keep proper company names, brand names, acronyms, and numbers unchanged when appropriate.
+The result must be natural, concise, at most 60 characters, without quotation marks.
+Output only the translated category name and nothing else.
+TXT;
+
     public function provider(): ?string
     {
         $cfg = config('yifang.ai');
@@ -116,6 +124,24 @@ TXT;
         $text = trim($this->call(self::DESC_SYSTEM, $user, 400));
 
         return trim($text, "\"“”' ");
+    }
+
+    public function translateCategoryName(string $name, string $source, string $target): string
+    {
+        $sourceName = $source === 'zh' ? 'Simplified Chinese' : 'English';
+        $targetName = $target === 'zh' ? 'Simplified Chinese' : 'English';
+        $user = "<source_language>{$sourceName}</source_language>\n"
+            ."<target_language>{$targetName}</target_language>\n"
+            ."<category_name>{$name}</category_name>";
+
+        $text = $this->call(self::CATEGORY_SYSTEM, $user, 120);
+        $text = trim(strip_tags($text), " \t\n\r\0\x0B\"“”'");
+        $text = mb_substr($text, 0, 60);
+        if ($text === '') {
+            throw new AiException(__('Format hasil terjemahan tidak dikenali. Coba lagi.'), 502);
+        }
+
+        return $text;
     }
 
     // ------------------------------------------------------------------ inti

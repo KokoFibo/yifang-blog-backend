@@ -40,7 +40,7 @@ class MediaController extends Controller
             'kind' => ['required', 'in:cover,inline,og'],
             'slug' => ['nullable', 'string', 'max:160'],
             'alt' => ['nullable', 'string', 'max:250'],
-            'context' => ['nullable', 'in:editor,media'],
+            'context' => ['nullable', 'in:editor,media,hero'],
         ], [
             'file.max' => 'Ukuran file maksimal 12 MB',
             'file.required' => 'Pilih file gambar terlebih dahulu',
@@ -50,10 +50,13 @@ class MediaController extends Controller
         $alt = (string) ($data['alt'] ?? '');
         $base = Text::imageBaseName((string) ($data['slug'] ?? ''), $data['kind'], $alt);
 
-        $editorWidth = ($data['context'] ?? 'media') === 'editor'
-            ? (int) config('yifang.media.editor_width')
-            : null;
-        $result = $images->process($input, $base, $data['kind'], $alt, $request->user(), $editorWidth);
+        $context = $data['context'] ?? 'media';
+        $targetWidth = match ($context) {
+            'editor' => (int) config('yifang.media.editor_width'),
+            'hero' => (int) config('yifang.media.hero_width'),
+            default => null,
+        };
+        $result = $images->process($input, $base, $data['kind'], $alt, $request->user(), $targetWidth);
         $audit->log($request->user(), 'media.upload', 'media', $result['id'], $base);
 
         return response()->json($result, 201);

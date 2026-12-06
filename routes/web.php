@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeveloperDashboardController;
+use App\Http\Controllers\DeveloperHeroScheduleController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MediaController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\PostController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\UserManualController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -49,6 +51,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::middleware('password.fresh')->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
+        Route::get('/manual', UserManualController::class)->name('manual.index');
 
         // Profil
         Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -96,6 +99,11 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/developer', DeveloperDashboardController::class)
             ->middleware('developer')
             ->name('developer.index');
+        Route::middleware('developer')->prefix('developer/hero')->name('developer.hero.')->group(function () {
+            Route::post('/', [DeveloperHeroScheduleController::class, 'store'])->name('store');
+            Route::put('/{heroSchedule}', [DeveloperHeroScheduleController::class, 'update'])->name('update');
+            Route::delete('/{heroSchedule}', [DeveloperHeroScheduleController::class, 'destroy'])->name('destroy');
+        });
 
         // Impor Blog: khusus Developer
         Route::middleware('developer')->prefix('import')->name('import.')->group(function () {
@@ -118,6 +126,9 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/posts/slug', [Ajax\PostController::class, 'slug'])->middleware('perm:posts.create,posts.edit_own,posts.edit_all')->name('posts.slug');
             Route::post('/ai/translate', [Ajax\AiController::class, 'translate'])->middleware('perm:ai.use')->name('ai.translate');
             Route::post('/ai/description', [Ajax\AiController::class, 'description'])->middleware('perm:ai.use')->name('ai.description');
+            Route::post('/ai/category', [Ajax\AiController::class, 'category'])
+                ->middleware(['perm:ai.use', 'perm:categories.manage,posts.create'])
+                ->name('ai.category');
             Route::get('/build', [Ajax\BuildController::class, 'status'])->name('build.status');
             Route::post('/build', [Ajax\BuildController::class, 'trigger'])->middleware('perm:site.rebuild')->name('build.trigger');
         });

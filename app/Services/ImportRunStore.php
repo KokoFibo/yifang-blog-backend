@@ -306,7 +306,7 @@ class ImportRunStore
     /** Jalankan "php artisan yifang:import-run {id}" di latar belakang (tanpa menunggu). */
     public function launch(string $id): void
     {
-        $php = config('yifang.php_cli') ?: (new PhpExecutableFinder)->find(false);
+        $php = $this->phpExecutable();
         if (! $php) {
             throw new \RuntimeException(__('PHP CLI tidak ditemukan. Isi PHP_CLI_BINARY di .env dengan path php (mis. C:/php/php.exe).'));
         }
@@ -318,8 +318,55 @@ class ImportRunStore
             $cmd = 'nohup '.escapeshellarg($php).' '.escapeshellarg($artisan).' yifang:import-run '.escapeshellarg($id).' >/dev/null 2>&1 &';
         }
 
-        $process = Process::fromShellCommandline($cmd, base_path());
+        $process = Process::fromShellCommandline($cmd, base_path(), $this->databaseEnvironment());
         $process->setTimeout(20);
         $process->run(); // shell langsung kembali; impor berjalan sendiri
+    }
+
+    /**
+     * Gunakan PHP CLI dari instalasi yang sama dengan web server. PHP-CGI/FPM tidak
+     * boleh menjadi binary import karena tidak menerima argumen artisan.
+     */
+    private function phpExecutable(): ?string
+    {
+        $configured = trim((string) config('yifang.php_cli'));
+        if ($configured !== '') {
+            return $configured;
+        }
+
+        $sameInstall = rtrim(PHP_BINDIR, '/\\').DIRECTORY_SEPARATOR.(PHP_OS_FAMILY === 'Windows' ? 'php.exe' : 'php');
+        if (is_file($sameInstall)) {
+            return $sameInstall;
+        }
+
+        return (new PhpExecutableFinder)->find(false) ?: null;
+    }
+
+    /**
+     * Wariskan koneksi database yang sudah dipakai web server agar child process
+     * tidak membaca kombinasi environment lain yang dapat menghasilkan error 2002.
+     */
+    private function databaseEnvironment(): array
+    {
+        $connection = (string) config('database.default');
+        $database = config("database.connections.{$connection}", []);
+        $environment = [];
+
+        foreach ([
+            'DB_CONNECTION' => $connection,
+            'DB_URL' => $database['url'] ?? null,
+            'DB_HOST' => $database['host'] ?? null,
+            'DB_PORT' => $database['port'] ?? null,
+            'DB_DATABASE' => $database['database'] ?? null,
+            'DB_USERNAME' => $database['username'] ?? null,
+            'DB_PASSWORD' => $database['password'] ?? null,
+            'DB_SOCKET' => $database['unix_socket'] ?? null,
+        ] as $key => $value) {
+            if ($value !== null) {
+                $environment[$key] = (string) $value;
+            }
+        }
+
+        return $environment;
     }
 }

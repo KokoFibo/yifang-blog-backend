@@ -4,17 +4,39 @@ import { Head, router, useForm } from '@inertiajs/vue3';
 import { useConfirm } from 'primevue/useconfirm';
 import PageHeader from '@/Components/PageHeader.vue';
 import { useI18n } from '@/lib/i18n';
+import { useNotify } from '@/composables/useNotify';
+import { post } from '@/lib/http';
 
-defineProps({ categories: { type: Array, required: true } });
+const props = defineProps({
+    categories: { type: Array, required: true },
+    ai_available: { type: Boolean, default: false },
+});
 
 const confirm = useConfirm();
+const notify = useNotify();
 const { t } = useI18n();
 const dialog = reactive({ open: false, id: null });
 const form = useForm({ name_en: '', name_zh: '' });
 const filter = ref('');
 const perPage = ref(10);
 const first = ref(0);
+const aiBusy = reactive({ enToZh: false, zhToEn: false });
 watch(filter, () => (first.value = 0));
+
+async function translateName(source, target) {
+    const name = String(form[source === 'en' ? 'name_en' : 'name_zh'] ?? '').trim();
+    if (!name) return notify.warn(t('Enter a category name first.'));
+    const busyKey = source === 'en' ? 'enToZh' : 'zhToEn';
+    aiBusy[busyKey] = true;
+    try {
+        const result = await post('/ajax/ai/category', { name, source, target });
+        form[target === 'zh' ? 'name_zh' : 'name_en'] = result.name;
+    } catch (e) {
+        notify.err(e, t('Category translation failed'));
+    } finally {
+        aiBusy[busyKey] = false;
+    }
+}
 
 function openNew() {
     dialog.id = null;
@@ -86,12 +108,22 @@ function remove(c) {
     <Dialog v-model:visible="dialog.open" modal :header="dialog.id ? t('Edit category') : t('New category')" :style="{ width: '28rem', maxWidth: '94vw' }">
         <form class="space-y-4" @submit.prevent="save">
             <div>
-                <label class="field-label">{{ t('English name') }}</label>
+                <div class="mb-1.5 flex items-center justify-between gap-3">
+                    <label class="field-label !mb-0">{{ t('English name') }}</label>
+                    <button v-if="props.ai_available" type="button" class="text-xs font-semibold text-brand hover:underline disabled:opacity-50" :disabled="aiBusy.enToZh" @click="translateName('en', 'zh')">
+                        {{ aiBusy.enToZh ? t('Translating…') : t('Translate with AI') }}
+                    </button>
+                </div>
                 <InputText v-model="form.name_en" fluid maxlength="60" autofocus :placeholder="t('e.g. Manufacturing')" :invalid="!!form.errors.name_en" />
                 <p v-if="form.errors.name_en" class="field-error">{{ form.errors.name_en }}</p>
             </div>
             <div>
-                <label class="field-label">{{ t('Chinese name') }}</label>
+                <div class="mb-1.5 flex items-center justify-between gap-3">
+                    <label class="field-label !mb-0">{{ t('Chinese name') }}</label>
+                    <button v-if="props.ai_available" type="button" class="text-xs font-semibold text-brand hover:underline disabled:opacity-50" :disabled="aiBusy.zhToEn" @click="translateName('zh', 'en')">
+                        {{ aiBusy.zhToEn ? t('Translating…') : t('Translate with AI') }}
+                    </button>
+                </div>
                 <InputText v-model="form.name_zh" fluid maxlength="60" placeholder="例如 制造业" :invalid="!!form.errors.name_zh" />
                 <p v-if="form.errors.name_zh" class="field-error">{{ form.errors.name_zh }}</p>
             </div>

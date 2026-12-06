@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Services\AiService;
 use App\Services\AuditLogger;
 use App\Services\BuildService;
 use App\Services\CategoryService;
@@ -17,10 +18,11 @@ class CategoryController extends Controller
     public function __construct(
         private CategoryService $categories,
         private AuditLogger $audit,
-        private BuildService $build
+        private BuildService $build,
+        private AiService $ai
     ) {}
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
         $rows = Category::query()->withCount('posts')->orderBy('name_en')->orderBy('name_zh')->get();
 
@@ -32,6 +34,7 @@ class CategoryController extends Controller
                 'name_zh' => $c->name_zh,
                 'posts_count' => $c->posts_count,
             ])->all(),
+            'ai_available' => $request->user()->hasPermission('ai.use') && $this->ai->configured(),
         ]);
     }
 
