@@ -509,6 +509,7 @@ Object.assign(zh, {
     'Database connection is unavailable.': '数据库连接不可用。',
     'Private storage is not writable.': '私有存储不可写。',
     'S3 is selected but AWS credentials or bucket are incomplete.': '已选择 S3，但 AWS 凭据或存储桶配置不完整。',
+    'Local storage': '本地存储',
     'Frontend API token is not configured.': '前端 API 令牌未配置。',
     'Frontend rebuild command is not configured.': '前端重新构建命令未配置。',
     'Debug mode is enabled in production.': '生产环境已启用调试模式。',

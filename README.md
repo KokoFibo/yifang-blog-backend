@@ -3,13 +3,13 @@
 Backend pengelola konten blog **Yifang Group**, menggantikan panel admin yang dulu menumpang di dalam Astro.
 Frontend situs tetap **Astro** (statis) dan membaca artikel dari API backend ini saat build.
 
-| Bagian | Teknologi |
-|---|---|
-| Backend | Laravel 12, MySQL 8 |
-| Antarmuka | Vue 3 + Inertia 2 + **PrimeVue 4 (versi gratis, tema Aura)** + Tailwind 4 |
-| Editor artikel | TipTap (sama seperti panel lama: warna, tabel, gambar dengan posisi, paste dari Word) |
-| Gambar | Intervention Image → WebP + varian 480/800/1200 + OG 1200×630, disimpan di AWS S3 (atau `public/uploads` saat development) |
-| AI | Google Gemini (terjemahan English → Chinese, saran meta description); Claude sebagai alternatif |
+| Bagian         | Teknologi                                                                                                                  |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Backend        | Laravel 12, MySQL 8                                                                                                        |
+| Antarmuka      | Vue 3 + Inertia 2 + **PrimeVue 4 (versi gratis, tema Aura)** + Tailwind 4                                                  |
+| Editor artikel | TipTap (sama seperti panel lama: warna, tabel, gambar dengan posisi, paste dari Word)                                      |
+| Gambar         | Intervention Image → WebP + varian 480/800/1200 + OG 1200×630, disimpan di AWS S3 (atau `public/uploads` saat development) |
+| AI             | Google Gemini (terjemahan English → Chinese, saran meta description); Claude sebagai alternatif                            |
 
 **Tanpa komponen bawaan Laravel.** Tidak ada Breeze/Jetstream/Fortify/Livewire/Blade UI. Login, lupa & reset password,
 ganti password wajib, profil, toast, dan semua halaman dibuat sendiri dengan PrimeVue. Email reset password memakai template HTML
@@ -46,12 +46,12 @@ php artisan serve    # terminal 2 -> http://localhost:8000
 
 `--seed` membuat peran bawaan dan **akun Developer pertama**:
 
-| | |
-|---|---|
-| Nama | Anton |
-| Email | `kokonacci@gmail.com` |
-| Password awal | `12345678` |
-| Peran | **Developer** (semua izin, termasuk mengelola akun Super Admin/Developer) |
+|               |                                                                           |
+| ------------- | ------------------------------------------------------------------------- |
+| Nama          | Anton                                                                     |
+| Email         | `kokonacci@gmail.com`                                                     |
+| Password awal | `12345678`                                                                |
+| Peran         | **Developer** (semua izin, termasuk mengelola akun Super Admin/Developer) |
 
 Password `12345678` sangat lemah, jadi akun ini dibuat dengan **"wajib ganti password"**: setelah login pertama Anda langsung
 diarahkan ke halaman ganti password (minimal 10 karakter, ada huruf dan angka). Untuk server staging/produksi sebaiknya ubah
@@ -166,5 +166,6 @@ resources/js/lib          wysiwyg, word-paste, seo-text, http, format
 
 - GIF animasi diubah menjadi WebP **diam** (frame pertama).
 - Gambar OG dipotong dari tengah (center crop) ke 1200×630.
-- Penghapusan artikel bersifat *soft delete* (data tetap di database, slug dilepas).
+- Penghapusan artikel bersifat _soft delete_ (data tetap di database, slug dilepas).
 - Kategori yang dibuat saat menerjemahkan dengan AI bisa menjadi baris baru bila nama Chinese belum ada; gabungkan nama EN/ZH di menu Kategori.
+<!-- test -->
