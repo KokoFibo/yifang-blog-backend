@@ -28,6 +28,7 @@ const groups = computed(() =>
             label: t('Main'),
             items: [
                 { label: t('Dashboard'), icon: 'pi-th-large', href: '/', exact: true },
+                { label: t('User Manual'), icon: 'pi-book', href: '/manual' },
                 { label: t('Articles'), icon: 'pi-file-edit', href: '/posts' },
             ],
         },

@@ -58,4 +58,23 @@ class AiController extends Controller
 
         return response()->json(['description' => $text]);
     }
+
+    public function category(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:60'],
+            'source' => ['required', 'in:en,zh'],
+            'target' => ['required', 'in:en,zh', 'different:source'],
+        ]);
+
+        try {
+            $name = $this->ai->translateCategoryName($data['name'], $data['source'], $data['target']);
+        } catch (AiException $e) {
+            return response()->json(['message' => $e->getMessage()], $e->status);
+        }
+
+        $this->audit->log($request->user(), 'ai.translate', 'category', null, $data['name']);
+
+        return response()->json(['name' => $name]);
+    }
 }

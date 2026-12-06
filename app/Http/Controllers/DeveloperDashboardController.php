@@ -7,13 +7,20 @@ use App\Services\BuildService;
 use App\Services\ImportRunStore;
 use App\Services\MediaStorage;
 use App\Services\PostService;
+use App\Models\HeroSchedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DeveloperDashboardController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('developer');
+    }
+
     public function __invoke(
         Request $request,
         PostService $posts,
@@ -42,6 +49,17 @@ class DeveloperDashboardController extends Controller
         $storageWritable = is_writable(storage_path('app/private'));
         $diskFree = @disk_free_space(storage_path());
         $diskTotal = @disk_total_space(storage_path());
+        $heroSchedules = [];
+        $activeHero = null;
+        if ($databaseOk && Schema::hasTable('hero_schedules')) {
+            $heroSchedules = HeroSchedule::query()
+                ->orderByDesc('start_at')
+                ->limit(50)
+                ->get()
+                ->map(fn (HeroSchedule $schedule) => $schedule->toDto())
+                ->all();
+            $activeHero = HeroSchedule::query()->activeAt()->orderByDesc('start_at')->first()?->toDto();
+        }
 
         $health = [
             ['key' => 'database', 'ok' => $databaseOk, 'value' => $databaseOk ? 'connected' : 'unavailable'],
@@ -97,6 +115,8 @@ class DeveloperDashboardController extends Controller
                 ],
                 'health' => $health,
             ],
+            'hero_schedules' => $heroSchedules,
+            'hero_active' => $activeHero,
         ]);
     }
 }

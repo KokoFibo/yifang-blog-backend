@@ -198,7 +198,7 @@ async function aiDesc() {
 
 // ------------------------------------------------------------------ kategori
 const categoryList = ref([...(props.categories ?? [])]);
-const newCategory = reactive({ open: false, name_en: '', name_zh: '', busy: false });
+const newCategory = reactive({ open: false, name_en: '', name_zh: '', busy: false, translating: null });
 watch(
     () => props.categories,
     (value) => (categoryList.value = [...(value ?? [])]),
@@ -209,7 +209,21 @@ const tagOptions = computed(() => {
     return [...new Set([...categoryList.value.map((c) => c[col]).filter(Boolean), ...form.tags])];
 });
 function openNewCategory() {
-    Object.assign(newCategory, { open: true, name_en: '', name_zh: '', busy: false });
+    Object.assign(newCategory, { open: true, name_en: '', name_zh: '', busy: false, translating: null });
+}
+async function translateNewCategory(source, target) {
+    const name = String(source === 'en' ? newCategory.name_en : newCategory.name_zh).trim();
+    if (!name) return notify.warn(t('Enter a category name first.'));
+    newCategory.translating = source;
+    try {
+        const result = await post('/ajax/ai/category', { name, source, target });
+        if (target === 'zh') newCategory.name_zh = result.name;
+        else newCategory.name_en = result.name;
+    } catch (e) {
+        notify.err(e, t('Category translation failed'));
+    } finally {
+        newCategory.translating = null;
+    }
 }
 async function createCategory() {
     const en = newCategory.name_en.trim();
@@ -673,11 +687,21 @@ const statusTag = computed(() =>
         <form class="space-y-4" @submit.prevent="createCategory">
             <p class="text-sm text-slate-500">{{ t('Both translations are saved in the same category record.') }}</p>
             <div>
-                <label class="field-label">{{ t('English name') }}</label>
+                <div class="mb-1.5 flex items-center justify-between gap-3">
+                    <label class="field-label !mb-0">{{ t('English name') }}</label>
+                    <button v-if="abilities.ai" type="button" class="text-xs font-semibold text-brand hover:underline disabled:opacity-50" :disabled="newCategory.translating === 'en'" @click="translateNewCategory('en', 'zh')">
+                        {{ newCategory.translating === 'en' ? t('Translating…') : t('Translate with AI') }}
+                    </button>
+                </div>
                 <InputText v-model="newCategory.name_en" fluid maxlength="60" autofocus />
             </div>
             <div>
-                <label class="field-label">{{ t('Chinese name') }}</label>
+                <div class="mb-1.5 flex items-center justify-between gap-3">
+                    <label class="field-label !mb-0">{{ t('Chinese name') }}</label>
+                    <button v-if="abilities.ai" type="button" class="text-xs font-semibold text-brand hover:underline disabled:opacity-50" :disabled="newCategory.translating === 'zh'" @click="translateNewCategory('zh', 'en')">
+                        {{ newCategory.translating === 'zh' ? t('Translating…') : t('Translate with AI') }}
+                    </button>
+                </div>
                 <InputText v-model="newCategory.name_zh" fluid maxlength="60" />
             </div>
             <div class="flex justify-end gap-2 pt-2">

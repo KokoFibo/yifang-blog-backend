@@ -40,6 +40,19 @@ class PostController extends Controller
         if (in_array($request->query('status'), ['draft', 'published'], true)) {
             $query->where('status', $request->query('status'));
         }
+        $category = filter_var($request->query('category'), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
+        if ($category !== false) {
+            $query->whereHas('categories', fn ($relation) => $relation->where('categories.id', $category));
+        }
+        $pubDate = trim((string) $request->query('pub_date', ''));
+        $date = $pubDate !== '' ? \DateTimeImmutable::createFromFormat('!Y-m-d', $pubDate) : false;
+        if ($date && $date->format('Y-m-d') === $pubDate) {
+            $query->whereDate('pub_date', $pubDate);
+        } else {
+            $pubDate = '';
+        }
         if (($q = trim((string) $request->query('q', ''))) !== '') {
             $like = '%'.addcslashes($q, '%_\\').'%';
             $query->where(fn ($w) => $w->where('title', 'like', $like)->orWhere('slug', 'like', $like));
@@ -78,10 +91,15 @@ class PostController extends Controller
 
         return Inertia::render('Posts/Index', [
             'posts' => ['data' => $items, 'total' => $page->total(), 'page' => $page->currentPage(), 'per_page' => $page->perPage()],
+            'categories' => Category::query()
+                ->orderBy('name_en')
+                ->get(['id', 'name_en', 'name_zh']),
             'filters' => [
                 'q' => (string) $request->query('q', ''),
                 'lang' => (string) $request->query('lang', ''),
                 'status' => (string) $request->query('status', ''),
+                'category' => $category !== false ? (string) $category : '',
+                'pub_date' => $pubDate,
                 'sort' => $sort,
                 'order' => $order,
             ],

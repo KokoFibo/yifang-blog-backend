@@ -1,16 +1,22 @@
 <script setup>
-import { computed } from 'vue';
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { computed, reactive } from 'vue';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { useConfirm } from 'primevue/useconfirm';
 import PageHeader from '@/Components/PageHeader.vue';
 import StatCard from '@/Components/StatCard.vue';
+import MediaDialog from '@/Components/MediaDialog.vue';
+import HeroSchedulePreview from '@/Components/HeroSchedulePreview.vue';
 import { bytes, fmtDateTime, timeAgo } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 
 const props = defineProps({
     developer: { type: Object, required: true },
+    hero_schedules: { type: Array, default: () => [] },
+    hero_active: { type: Object, default: null },
 });
 
 const page = usePage();
+const confirm = useConfirm();
 const { t } = useI18n();
 const frontendUrl = computed(() => page.props.app.frontendUrl);
 
@@ -80,6 +86,184 @@ const stateLabel = (state) =>
         error: t('Failed'),
         building: t('Building…'),
     })[state] ?? state;
+
+const heroDialog = reactive({ open: false, id: null });
+const heroMedia = reactive({ open: false });
+const heroForm = useForm({
+    image_url: '',
+    subtitle_en: '',
+    subtitle_zh: '',
+    text_color: '#ffffff',
+    desktop_font_size: 56,
+    tablet_font_size: 42,
+    mobile_font_size: 28,
+    font_weight: 'bold',
+    text_align: 'center',
+    vertical_position: 'center',
+    max_width: 80,
+    line_height: 120,
+    letter_spacing: 0,
+    outline_color: '#000000',
+    outline_width: 0,
+    shadow_enabled: true,
+    shadow_intensity: 60,
+    animation_type: 'fade-up',
+    animation_duration: 800,
+    animation_delay: 200,
+    animation_easing: 'power2.out',
+    image_focus: 'center',
+    snow_enabled: false,
+    start_at: '',
+    end_at: '',
+});
+
+const toLocalInput = (iso) => {
+    if (!iso) return '';
+    const date = new Date(iso);
+    const offset = date.getTimezoneOffset() * 60_000;
+    return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+};
+
+function openHeroCreate() {
+    heroDialog.id = null;
+    const start = new Date(Date.now() + 60 * 60 * 1000);
+    const end = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    heroForm.defaults({
+        image_url: '',
+        subtitle_en: '',
+        subtitle_zh: '',
+        text_color: '#ffffff',
+        desktop_font_size: 56,
+        tablet_font_size: 42,
+        mobile_font_size: 28,
+        font_weight: 'bold',
+        text_align: 'center',
+        vertical_position: 'center',
+        max_width: 80,
+        line_height: 120,
+        letter_spacing: 0,
+        outline_color: '#000000',
+        outline_width: 0,
+        shadow_enabled: true,
+        shadow_intensity: 60,
+        animation_type: 'fade-up',
+        animation_duration: 800,
+        animation_delay: 200,
+        animation_easing: 'power2.out',
+        image_focus: 'center',
+        snow_enabled: false,
+        start_at: toLocalInput(start.toISOString()),
+        end_at: toLocalInput(end.toISOString()),
+    });
+    heroForm.reset();
+    heroForm.clearErrors();
+    heroDialog.open = true;
+}
+
+function openHeroEdit(schedule) {
+    heroDialog.id = schedule.id;
+    heroForm.defaults({
+        image_url: schedule.image_url,
+        subtitle_en: schedule.subtitle_en ?? '',
+        subtitle_zh: schedule.subtitle_zh ?? '',
+        text_color: schedule.text_color ?? '#ffffff',
+        desktop_font_size: schedule.desktop_font_size ?? 56,
+        tablet_font_size: schedule.tablet_font_size ?? 42,
+        mobile_font_size: schedule.mobile_font_size ?? 28,
+        font_weight: schedule.font_weight ?? 'bold',
+        text_align: schedule.text_align ?? 'center',
+        vertical_position: schedule.vertical_position ?? 'center',
+        max_width: schedule.max_width ?? 80,
+        line_height: schedule.line_height ?? 120,
+        letter_spacing: schedule.letter_spacing ?? 0,
+        outline_color: schedule.outline_color ?? '#000000',
+        outline_width: schedule.outline_width ?? 0,
+        shadow_enabled: schedule.shadow_enabled ?? true,
+        shadow_intensity: schedule.shadow_intensity ?? 60,
+        animation_type: schedule.animation_type ?? 'fade-up',
+        animation_duration: schedule.animation_duration ?? 800,
+        animation_delay: schedule.animation_delay ?? 200,
+        animation_easing: schedule.animation_easing ?? 'power2.out',
+        image_focus: schedule.image_focus ?? 'center',
+        snow_enabled: schedule.snow_enabled,
+        start_at: schedule.start_local,
+        end_at: schedule.end_local,
+    });
+    heroForm.reset();
+    heroForm.clearErrors();
+    heroDialog.open = true;
+}
+
+function saveHeroSchedule() {
+    const options = { preserveScroll: true, onSuccess: () => (heroDialog.open = false) };
+    if (heroDialog.id) heroForm.put(`/developer/hero/${heroDialog.id}`, options);
+    else heroForm.post('/developer/hero', options);
+}
+
+function pickHeroImage(image) {
+    heroForm.image_url = image.url;
+    heroMedia.open = false;
+}
+
+function removeHeroSchedule(schedule) {
+    confirm.require({
+        header: t('Delete hero schedule?'),
+        message: t('This schedule will be removed. The original hero remains unchanged outside other schedules.'),
+        icon: 'pi pi-trash',
+        rejectProps: { label: t('Cancel'), severity: 'secondary', outlined: true },
+        acceptProps: { label: t('Delete'), severity: 'danger' },
+        accept: () => router.delete(`/developer/hero/${schedule.id}`, { preserveScroll: true }),
+    });
+}
+
+const scheduleStatus = (schedule) =>
+    ({
+        active: { label: t('Active'), severity: 'success' },
+        upcoming: { label: t('Upcoming'), severity: 'info' },
+        expired: { label: t('Expired'), severity: 'secondary' },
+    })[schedule.status] ?? { label: schedule.status, severity: 'secondary' };
+
+const heroFontWeights = computed(() => [
+    { label: 'Regular', value: 'regular' },
+    { label: 'Medium', value: 'medium' },
+    { label: 'Bold', value: 'bold' },
+    { label: 'Extra Bold', value: 'extrabold' },
+]);
+const heroAlignments = computed(() => [
+    { label: t('Left'), value: 'left' },
+    { label: t('Center'), value: 'center' },
+    { label: t('Right'), value: 'right' },
+]);
+const heroVerticalPositions = computed(() => [
+    { label: t('Top'), value: 'top' },
+    { label: t('Center'), value: 'center' },
+    { label: t('Bottom'), value: 'bottom' },
+]);
+const heroImageFocus = computed(() => [
+    { label: t('Top'), value: 'top' },
+    { label: t('Center'), value: 'center' },
+    { label: t('Bottom'), value: 'bottom' },
+]);
+const heroAnimations = computed(() => [
+    { label: t('No animation'), value: 'none' },
+    { label: t('Fade in'), value: 'fade-in' },
+    { label: t('Fade up'), value: 'fade-up' },
+    { label: t('Fade down'), value: 'fade-down' },
+    { label: t('Slide from left'), value: 'slide-left' },
+    { label: t('Slide from right'), value: 'slide-right' },
+    { label: t('Zoom in'), value: 'zoom-in' },
+    { label: t('Blur reveal'), value: 'blur-reveal' },
+    { label: t('Typewriter'), value: 'typewriter' },
+    { label: t('Word reveal'), value: 'word-reveal' },
+]);
+const heroEasings = computed(() => [
+    { label: t('Smooth'), value: 'power1.out' },
+    { label: t('Ease out'), value: 'power2.out' },
+    { label: t('Strong ease out'), value: 'power3.out' },
+    { label: t('Back easing'), value: 'back.out(1.4)' },
+    { label: t('Elastic'), value: 'elastic.out(1,0.5)' },
+    { label: t('Linear'), value: 'none' },
+]);
 </script>
 
 <template>
@@ -177,6 +361,52 @@ const stateLabel = (state) =>
         </section>
     </div>
 
+    <section class="card mt-6 overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div>
+                <p class="section-title">{{ t('Homepage') }}</p>
+                <h2 class="mt-1 text-lg font-semibold text-slate-900">{{ t('Hero schedule') }}</h2>
+                <p class="mt-1 text-sm text-slate-500">{{ t('While active, the scheduled hero replaces the entire original hero section.') }}</p>
+            </div>
+            <Button :label="t('New hero schedule')" icon="pi pi-plus" @click="openHeroCreate" />
+        </div>
+
+        <Message v-if="hero_active" severity="success" :closable="false" class="m-4">
+            <div class="flex flex-wrap items-center gap-3">
+                <img :src="hero_active.image_url" alt="" class="h-14 w-24 rounded-lg object-cover" />
+                <div class="min-w-0 flex-1">
+                    <p class="font-semibold">{{ t('Hero is active now') }}</p>
+                    <p class="truncate text-xs opacity-80">{{ hero_active.subtitle_en || hero_active.subtitle_zh }}</p>
+                </div>
+                <Tag :value="hero_active.snow_enabled ? t('Snow enabled') : t('Snow disabled')" severity="contrast" rounded />
+            </div>
+        </Message>
+
+        <div v-if="hero_schedules.length" class="divide-y divide-slate-100">
+            <article v-for="schedule in hero_schedules" :key="schedule.id" class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+                <img :src="schedule.image_url" alt="" class="h-24 w-full rounded-xl object-cover sm:h-20 sm:w-36" loading="lazy" />
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <Tag :value="scheduleStatus(schedule).label" :severity="scheduleStatus(schedule).severity" rounded />
+                        <Tag v-if="schedule.snow_enabled" :value="t('Snow')" severity="info" rounded />
+                    </div>
+                    <p class="mt-2 line-clamp-2 text-sm font-medium text-slate-800">{{ schedule.subtitle_en || schedule.subtitle_zh }}</p>
+                    <p class="mt-2 text-xs text-slate-400">
+                        {{ fmtDateTime(schedule.start_at) }} → {{ fmtDateTime(schedule.end_at) }}
+                    </p>
+                </div>
+                <div class="flex shrink-0 justify-end gap-1">
+                    <Button icon="pi pi-pencil" text rounded severity="secondary" size="small" :aria-label="t('Edit')" @click="openHeroEdit(schedule)" />
+                    <Button icon="pi pi-trash" text rounded severity="danger" size="small" :aria-label="t('Delete')" @click="removeHeroSchedule(schedule)" />
+                </div>
+            </article>
+        </div>
+        <div v-else class="px-5 py-12 text-center">
+            <i class="pi pi-calendar mb-3 text-3xl text-slate-300" />
+            <p class="text-sm text-slate-500">{{ t('No hero schedules yet.') }}</p>
+        </div>
+    </section>
+
     <div class="mt-6 grid items-start gap-6 lg:grid-cols-2">
         <section class="card card-pad">
             <div class="mb-4 flex items-center gap-3">
@@ -245,4 +475,211 @@ const stateLabel = (state) =>
             <p v-if="developer.frontend.build.finishedAt" class="mt-4 text-xs text-slate-400">{{ t('Last build') }}: {{ fmtDateTime(developer.frontend.build.finishedAt) }}</p>
         </section>
     </div>
+
+    <Dialog
+        v-model:visible="heroDialog.open"
+        modal
+        :header="heroDialog.id ? t('Edit hero schedule') : t('New hero schedule')"
+        :style="{ width: '56rem', maxWidth: '96vw' }"
+        :pt="{ content: { class: 'max-h-[76vh] overflow-y-auto' } }"
+    >
+        <form class="space-y-5" @submit.prevent="saveHeroSchedule">
+            <Message v-if="Object.keys(heroForm.errors).length" severity="error" :closable="false">
+                {{ Object.values(heroForm.errors)[0] }}
+            </Message>
+            <div>
+                <label class="field-label">{{ t('Hero image') }}</label>
+                <button
+                    type="button"
+                    class="w-full overflow-hidden rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 text-center transition hover:border-brand/40"
+                    @click="heroMedia.open = true"
+                >
+                    <img v-if="heroForm.image_url" :src="heroForm.image_url" alt="" class="aspect-[16/8] w-full object-cover" />
+                    <span v-else class="flex min-h-40 flex-col items-center justify-center gap-2 p-6 text-slate-400">
+                        <i class="pi pi-image text-3xl" />
+                        <span class="text-sm font-semibold">{{ t('Choose or upload hero image') }}</span>
+                    </span>
+                </button>
+                <p v-if="heroForm.errors.image_url" class="field-error">{{ heroForm.errors.image_url }}</p>
+            </div>
+
+            <HeroSchedulePreview
+                :image-url="heroForm.image_url"
+                :subtitle-en="heroForm.subtitle_en"
+                :subtitle-zh="heroForm.subtitle_zh"
+                :text-color="heroForm.text_color"
+                :desktop-font-size="heroForm.desktop_font_size"
+                :tablet-font-size="heroForm.tablet_font_size"
+                :mobile-font-size="heroForm.mobile_font_size"
+                :font-weight="heroForm.font_weight"
+                :text-align="heroForm.text_align"
+                :vertical-position="heroForm.vertical_position"
+                :max-width="heroForm.max_width"
+                :line-height="heroForm.line_height"
+                :letter-spacing="heroForm.letter_spacing"
+                :outline-color="heroForm.outline_color"
+                :outline-width="heroForm.outline_width"
+                :shadow-enabled="heroForm.shadow_enabled"
+                :shadow-intensity="heroForm.shadow_intensity"
+                :animation-type="heroForm.animation_type"
+                :animation-duration="heroForm.animation_duration"
+                :animation-delay="heroForm.animation_delay"
+                :animation-easing="heroForm.animation_easing"
+                :image-focus="heroForm.image_focus"
+                :snow-enabled="heroForm.snow_enabled"
+            />
+
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <label class="field-label">{{ t('English subtitle') }}</label>
+                    <Textarea v-model="heroForm.subtitle_en" fluid rows="3" auto-resize maxlength="500" :invalid="!!heroForm.errors.subtitle_en" />
+                    <p v-if="heroForm.errors.subtitle_en" class="field-error">{{ heroForm.errors.subtitle_en }}</p>
+                </div>
+                <div>
+                    <label class="field-label">{{ t('Chinese subtitle') }}</label>
+                    <Textarea v-model="heroForm.subtitle_zh" fluid rows="3" auto-resize maxlength="500" :invalid="!!heroForm.errors.subtitle_zh" />
+                    <p v-if="heroForm.errors.subtitle_zh" class="field-error">{{ heroForm.errors.subtitle_zh }}</p>
+                </div>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200 p-4">
+                <p class="mb-4 text-sm font-semibold text-slate-800">{{ t('Text style') }}</p>
+                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                        <label class="field-label">{{ t('Text color') }}</label>
+                        <div class="flex gap-2">
+                            <input v-model="heroForm.text_color" type="color" class="h-10 w-12 cursor-pointer rounded-lg border border-slate-200 bg-white p-1" />
+                            <InputText v-model="heroForm.text_color" fluid />
+                        </div>
+                    </div>
+                    <div>
+                        <label class="field-label">{{ t('Outline color') }}</label>
+                        <div class="flex gap-2">
+                            <input v-model="heroForm.outline_color" type="color" class="h-10 w-12 cursor-pointer rounded-lg border border-slate-200 bg-white p-1" />
+                            <InputText v-model="heroForm.outline_color" fluid />
+                        </div>
+                    </div>
+                    <div>
+                        <label class="field-label">{{ t('Desktop size') }}</label>
+                        <InputText v-model.number="heroForm.desktop_font_size" type="number" min="18" max="160" fluid />
+                    </div>
+                    <div>
+                        <label class="field-label">{{ t('Tablet size') }}</label>
+                        <InputText v-model.number="heroForm.tablet_font_size" type="number" min="16" max="140" fluid />
+                    </div>
+                    <div>
+                        <label class="field-label">{{ t('Mobile size') }}</label>
+                        <InputText v-model.number="heroForm.mobile_font_size" type="number" min="14" max="100" fluid />
+                    </div>
+                    <div>
+                        <label class="field-label">{{ t('Font weight') }}</label>
+                        <Select v-model="heroForm.font_weight" :options="heroFontWeights" option-label="label" option-value="value" fluid />
+                    </div>
+                    <div>
+                        <label class="field-label">{{ t('Horizontal alignment') }}</label>
+                        <Select v-model="heroForm.text_align" :options="heroAlignments" option-label="label" option-value="value" fluid />
+                    </div>
+                    <div>
+                        <label class="field-label">{{ t('Vertical position') }}</label>
+                        <Select v-model="heroForm.vertical_position" :options="heroVerticalPositions" option-label="label" option-value="value" fluid />
+                    </div>
+                    <div>
+                        <label class="field-label">{{ t('Image focus') }}</label>
+                        <Select v-model="heroForm.image_focus" :options="heroImageFocus" option-label="label" option-value="value" fluid />
+                    </div>
+                    <div>
+                        <label class="field-label">{{ t('Max width') }}: {{ heroForm.max_width }}%</label>
+                        <input v-model.number="heroForm.max_width" type="range" min="30" max="100" step="5" class="w-full accent-brand" />
+                    </div>
+                    <div>
+                        <label class="field-label">{{ t('Line height') }}: {{ heroForm.line_height }}%</label>
+                        <input v-model.number="heroForm.line_height" type="range" min="80" max="220" step="5" class="w-full accent-brand" />
+                    </div>
+                    <div>
+                        <label class="field-label">{{ t('Letter spacing') }}: {{ heroForm.letter_spacing }}px</label>
+                        <input v-model.number="heroForm.letter_spacing" type="range" min="-5" max="20" step="1" class="w-full accent-brand" />
+                    </div>
+                    <div>
+                        <label class="field-label">{{ t('Outline width') }}: {{ heroForm.outline_width }}px</label>
+                        <input v-model.number="heroForm.outline_width" type="range" min="0" max="12" step="1" class="w-full accent-brand" />
+                    </div>
+                </div>
+
+                <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                    <label class="flex cursor-pointer items-center justify-between gap-4 rounded-xl bg-slate-50 px-4 py-3">
+                        <span>
+                            <span class="block text-sm font-semibold text-slate-700">{{ t('Text shadow') }}</span>
+                            <span class="block text-xs text-slate-400">{{ t('Improves readability without a background overlay.') }}</span>
+                        </span>
+                        <ToggleSwitch v-model="heroForm.shadow_enabled" />
+                    </label>
+                    <div>
+                        <label class="field-label">{{ t('Shadow intensity') }}: {{ heroForm.shadow_intensity }}%</label>
+                        <input v-model.number="heroForm.shadow_intensity" type="range" min="0" max="100" step="5" class="w-full accent-brand" :disabled="!heroForm.shadow_enabled" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200 p-4">
+                <p class="mb-4 text-sm font-semibold text-slate-800">{{ t('Subtitle animation') }}</p>
+                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div class="sm:col-span-2">
+                        <label class="field-label">{{ t('Animation') }}</label>
+                        <Select v-model="heroForm.animation_type" :options="heroAnimations" option-label="label" option-value="value" fluid />
+                    </div>
+                    <div>
+                        <label class="field-label">{{ t('Duration (ms)') }}</label>
+                        <InputText v-model.number="heroForm.animation_duration" type="number" min="0" max="3000" fluid />
+                    </div>
+                    <div>
+                        <label class="field-label">{{ t('Delay (ms)') }}</label>
+                        <InputText v-model.number="heroForm.animation_delay" type="number" min="0" max="3000" fluid />
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="field-label">{{ t('Easing') }}</label>
+                        <Select v-model="heroForm.animation_easing" :options="heroEasings" option-label="label" option-value="value" fluid />
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <label class="field-label">{{ t('Start') }}</label>
+                    <InputText v-model="heroForm.start_at" type="datetime-local" fluid :invalid="!!heroForm.errors.start_at" />
+                    <p v-if="heroForm.errors.start_at" class="field-error">{{ heroForm.errors.start_at }}</p>
+                </div>
+                <div>
+                    <label class="field-label">{{ t('End') }}</label>
+                    <InputText v-model="heroForm.end_at" type="datetime-local" fluid :invalid="!!heroForm.errors.end_at" />
+                    <p v-if="heroForm.errors.end_at" class="field-error">{{ heroForm.errors.end_at }}</p>
+                </div>
+            </div>
+
+            <label class="flex cursor-pointer items-center justify-between gap-4 rounded-xl bg-slate-50 px-4 py-3">
+                <span>
+                    <span class="block text-sm font-semibold text-slate-700">{{ t('Snow effect') }}</span>
+                    <span class="block text-xs text-slate-400">{{ t('Show falling snow over the hero image.') }}</span>
+                </span>
+                <ToggleSwitch v-model="heroForm.snow_enabled" />
+            </label>
+
+            <p class="rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
+                {{ t('Times use Asia/Jakarta. Schedules cannot overlap.') }}
+            </p>
+
+            <div class="flex justify-end gap-2 pt-1">
+                <Button type="button" :label="t('Cancel')" severity="secondary" outlined @click="heroDialog.open = false" />
+                <Button type="submit" :label="t('Save schedule')" icon="pi pi-check" :loading="heroForm.processing" />
+            </div>
+        </form>
+    </Dialog>
+
+    <MediaDialog
+        v-model:visible="heroMedia.open"
+        mode="cover"
+        base-slug="home-hero"
+        :default-alt="t('Homepage hero image')"
+        upload-context="hero"
+        @pick="pickHeroImage"
+    />
 </template>

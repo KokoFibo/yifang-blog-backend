@@ -10,15 +10,22 @@ import { useI18n } from '@/lib/i18n';
 const props = defineProps({
     posts: { type: Object, required: true },
     filters: { type: Object, required: true },
+    categories: { type: Array, required: true },
 });
 
 const page = usePage();
 const confirm = useConfirm();
 const { can } = usePermission();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const frontendUrl = computed(() => page.props.app.frontendUrl);
 
-const f = reactive({ q: props.filters.q, lang: props.filters.lang, status: props.filters.status });
+const f = reactive({
+    q: props.filters.q,
+    lang: props.filters.lang,
+    status: props.filters.status,
+    category: props.filters.category,
+    pub_date: props.filters.pub_date,
+});
 
 const langOptions = computed(() => [
     { label: t('All languages'), value: '' },
@@ -30,11 +37,27 @@ const statusOptions = computed(() => [
     { label: t('Published'), value: 'published' },
     { label: t('Draft'), value: 'draft' },
 ]);
+const categoryOptions = computed(() => [
+    { label: t('All categories'), value: '' },
+    ...props.categories.map((category) => ({
+        label: (locale.value === 'zh' ? category.name_zh : category.name_en) || category.name_en || category.name_zh,
+        value: String(category.id),
+    })),
+]);
 
 function go(extra = {}) {
     router.get(
         '/posts',
-        { q: f.q, lang: f.lang, status: f.status, sort: props.filters.sort, order: props.filters.order, ...extra },
+        {
+            q: f.q,
+            lang: f.lang,
+            status: f.status,
+            category: f.category || '',
+            pub_date: f.pub_date || '',
+            sort: props.filters.sort,
+            order: props.filters.order,
+            ...extra,
+        },
         { preserveState: true, preserveScroll: true, replace: true, only: ['posts', 'filters'] }
     );
 }
@@ -48,7 +71,7 @@ watch(
     }
 );
 watch(
-    () => [f.lang, f.status],
+    () => [f.lang, f.status, f.category, f.pub_date],
     () => go({ page: 1 })
 );
 
@@ -91,6 +114,11 @@ const siteUrl = (p) => `${frontendUrl.value}/${p.lang}/blogs/${p.slug}/`;
             </IconField>
             <Select v-model="f.lang" :options="langOptions" option-label="label" option-value="value" class="w-full sm:w-56" />
             <Select v-model="f.status" :options="statusOptions" option-label="label" option-value="value" class="w-full sm:w-40" />
+            <Select v-model="f.category" :options="categoryOptions" option-label="label" option-value="value" class="w-full sm:w-52" />
+            <label class="flex w-full flex-col gap-1 sm:w-44">
+                <span class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{{ t('Published date') }}</span>
+                <InputText v-model="f.pub_date" type="date" fluid />
+            </label>
         </div>
 
         <Paginator

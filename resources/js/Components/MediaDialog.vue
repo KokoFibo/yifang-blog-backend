@@ -26,6 +26,7 @@ const props = defineProps<{
   /** nama dasar file (ASCII) dari slug artikel; kosong = belum bisa mengunggah */
   baseSlug: string;
   defaultAlt?: string;
+  uploadContext?: "editor" | "media" | "hero";
   /** file yang ditempel/diseret ke editor (membuka dialog langsung di tab unggah) */
   initialFile?: File | null;
 }>();
@@ -148,7 +149,7 @@ async function doUpload() {
     fd.append("kind", props.mode);
     fd.append("slug", props.baseSlug);
     fd.append("alt", alt.value);
-    fd.append("context", "editor");
+    fd.append("context", props.uploadContext ?? "editor");
     const m = await upload("/ajax/media", fd);
     const saved = Math.max(0, Math.round((1 - m.bytes_out / m.bytes_in) * 100));
     notify.ok(`${bytes(m.bytes_in)} → ${bytes(m.bytes_out)} WebP (${saved}% ${t("saved")})`, t("Image uploaded"));

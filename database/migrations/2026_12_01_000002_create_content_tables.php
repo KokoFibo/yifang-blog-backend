@@ -71,6 +71,39 @@ return new class extends Migration
             $table->index(['deleted_at', 'created_at'], 'idx_media_list');
         });
 
+        Schema::create('hero_schedules', function (Blueprint $table) {
+            $table->id();
+            $table->string('image_url', 700);
+            $table->string('subtitle_en', 500)->nullable();
+            $table->string('subtitle_zh', 500)->nullable();
+            $table->string('text_color', 20)->default('#ffffff');
+            $table->unsignedSmallInteger('desktop_font_size')->default(56);
+            $table->unsignedSmallInteger('tablet_font_size')->default(42);
+            $table->unsignedSmallInteger('mobile_font_size')->default(28);
+            $table->string('font_weight', 20)->default('bold');
+            $table->string('text_align', 10)->default('center');
+            $table->string('vertical_position', 10)->default('center');
+            $table->unsignedTinyInteger('max_width')->default(80);
+            $table->unsignedSmallInteger('line_height')->default(120);
+            $table->smallInteger('letter_spacing')->default(0);
+            $table->string('outline_color', 20)->default('#000000');
+            $table->unsignedTinyInteger('outline_width')->default(0);
+            $table->boolean('shadow_enabled')->default(true);
+            $table->unsignedTinyInteger('shadow_intensity')->default(60);
+            $table->string('animation_type', 30)->default('fade-up');
+            $table->unsignedSmallInteger('animation_duration')->default(800);
+            $table->unsignedSmallInteger('animation_delay')->default(200);
+            $table->string('animation_easing', 30)->default('power2.out');
+            $table->string('image_focus', 10)->default('center');
+            $table->boolean('snow_enabled')->default(false);
+            $table->timestamp('start_at');
+            $table->timestamp('end_at');
+            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamps();
+
+            $table->index(['start_at', 'end_at']);
+        });
+
         // Riwayat slug: dipakai untuk redirect 301 otomatis saat slug artikel diganti
         Schema::create('slug_history', function (Blueprint $table) {
             $table->id();
@@ -98,6 +131,7 @@ return new class extends Migration
     {
         Schema::dropIfExists('audit_log');
         Schema::dropIfExists('slug_history');
+        Schema::dropIfExists('hero_schedules');
         Schema::dropIfExists('media');
         Schema::dropIfExists('post_categories');
         Schema::dropIfExists('posts');

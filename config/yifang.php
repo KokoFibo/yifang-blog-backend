@@ -26,6 +26,7 @@ return [
         'max_pixels' => 80_000_000,
         'max_width' => 1600,
         'editor_width' => 675,
+        'hero_width' => 2000,
         'variant_widths' => [480, 800, 1200],
     ],
 

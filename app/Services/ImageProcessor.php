@@ -91,7 +91,7 @@ class ImageProcessor
 
         // ---- Gambar utama ----
         $widthLimit = $targetWidth ?: (int) config('yifang.media.max_width');
-        $main = $this->load($input)->scaleDown(width: max(1, min($widthLimit, (int) config('yifang.media.max_width'))));
+        $main = $this->load($input)->scaleDown(width: max(1, $widthLimit));
         $width = $main->width();
         $height = $main->height();
         $mainBin = (string) $main->toWebp(quality: 80);

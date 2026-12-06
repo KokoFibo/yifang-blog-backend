@@ -17,6 +17,11 @@ use Inertia\Response;
  */
 class ImportController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware('developer');
+    }
+
     public function index(ImportRunStore $store, MediaStorage $storage): Response
     {
         return Inertia::render('Import/Index', [
