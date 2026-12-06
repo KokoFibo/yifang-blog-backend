@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsureDeveloper;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\ForcePasswordChange;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\PreventIndexing;
 use App\Http\Middleware\RequirePermission;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\VerifyFrontendToken;
@@ -22,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(PreventIndexing::class);
+
         // Aplikasi berjalan di belakang nginx: percayai header X-Forwarded-*
         $middleware->trustProxies(at: array_filter(explode(',', (string) env('TRUSTED_PROXIES', '127.0.0.1'))));
 
