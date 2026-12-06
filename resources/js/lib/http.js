@@ -8,6 +8,8 @@ export class ApiError extends Error {
     }
 }
 
+const isZh = () => document.documentElement.lang === 'zh';
+
 function xsrfToken() {
     const m = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]+)/);
     return m ? decodeURIComponent(m[1]) : '';
@@ -30,7 +32,7 @@ async function request(method, url, body, isForm = false) {
             body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
         });
     } catch {
-        throw new ApiError('Tidak bisa terhubung ke server. Periksa koneksi internet Anda.', 0, null);
+        throw new ApiError(isZh() ? '无法连接到服务器，请检查网络连接。' : 'Could not connect to the server. Check your connection.', 0, null);
     }
 
     let data = null;
@@ -49,7 +51,7 @@ async function request(method, url, body, isForm = false) {
             const first = Object.values(data.errors).flat()[0];
             if (first) message = first;
         }
-        throw new ApiError(message || `Permintaan gagal (${res.status})`, res.status, data);
+        throw new ApiError(message || (isZh() ? `请求失败（${res.status}）` : `Request failed (${res.status})`), res.status, data);
     }
     return data;
 }

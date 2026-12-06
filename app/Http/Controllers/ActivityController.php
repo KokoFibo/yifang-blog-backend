@@ -11,6 +11,8 @@ class ActivityController extends Controller
 {
     public function index(Request $request): Response
     {
+        $perPage = (int) $request->query('per_page', 10);
+        $perPage = in_array($perPage, [5, 10], true) ? $perPage : 10;
         $query = AuditLog::query()->orderByDesc('id');
 
         if (($q = trim((string) $request->query('q', ''))) !== '') {
@@ -18,7 +20,7 @@ class ActivityController extends Controller
             $query->where(fn ($w) => $w->where('user_name', 'like', $like)->orWhere('summary', 'like', $like)->orWhere('action', 'like', $like));
         }
 
-        $page = $query->paginate(30)->withQueryString();
+        $page = $query->paginate($perPage)->withQueryString();
 
         return Inertia::render('Activity/Index', [
             'logs' => [

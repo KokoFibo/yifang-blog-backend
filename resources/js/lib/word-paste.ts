@@ -208,8 +208,11 @@ export function cleanPastedHtml(html: string, onNotice?: (message: string) => vo
     });
 
     if (dropped) {
+      const zh = typeof document !== "undefined" && document.documentElement.lang === "zh";
       onNotice?.(
-        `${dropped} gambar dari dokumen tidak ikut tertempel (gambar di dalam Word tidak bisa dimuat langsung). Sisipkan lewat tombol Gambar atau seret filenya.`
+        zh
+          ? `${dropped} 张文档图片未粘贴（Word 中的图片无法直接载入）。请使用“图片”按钮插入或拖入文件。`
+          : `${dropped} document image(s) were not pasted (Word images cannot be loaded directly). Insert them with the Image button or drag the files in.`
       );
     }
     return body.innerHTML;

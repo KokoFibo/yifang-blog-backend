@@ -15,7 +15,7 @@ class ForcePasswordChange
 
         if ($user && $user->must_change_password) {
             if ($request->expectsJson() && ! $request->header('X-Inertia')) {
-                return response()->json(['message' => 'Anda harus mengganti password terlebih dahulu.'], 403);
+                return response()->json(['message' => __('Anda harus mengganti password terlebih dahulu.')], 403);
             }
 
             return redirect()->route('password.change');

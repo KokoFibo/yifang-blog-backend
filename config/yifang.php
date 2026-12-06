@@ -25,6 +25,7 @@ return [
         'max_upload_bytes' => 12 * 1024 * 1024,
         'max_pixels' => 80_000_000,
         'max_width' => 1600,
+        'editor_width' => 675,
         'variant_widths' => [480, 800, 1200],
     ],
 
@@ -51,7 +52,7 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | AI: terjemahan Indonesia -> Mandarin dan saran meta description
+    | AI: terjemahan English -> Chinese dan saran meta description
     |--------------------------------------------------------------------------
     */
     'ai' => [

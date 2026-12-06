@@ -61,25 +61,25 @@ class BlogImporter
             if ($ext === 'md') {
                 $lang = $this->langFromPath($rel);
                 if (! $lang) {
-                    $warnings[] = "Dilewati (tidak berada di folder en/ atau zh/): {$rel}";
+                    $warnings[] = __('Dilewati (tidak berada di folder en/ atau zh/): :path', ['path' => $rel]);
 
                     continue;
                 }
                 $slug = pathinfo($rel, PATHINFO_FILENAME);
                 if (! preg_match(self::SLUG, $slug)) {
-                    $warnings[] = "Dilewati (nama file bukan slug valid): {$rel}";
+                    $warnings[] = __('Dilewati (nama file bukan slug valid): :path', ['path' => $rel]);
 
                     continue;
                 }
                 $parsed = $this->parse($this->readUtf8($path));
                 if (isset($parsed['error'])) {
-                    $warnings[] = "Dilewati ({$parsed['error']}): {$rel}";
+                    $warnings[] = __('Dilewati (:error): :path', ['error' => $parsed['error'], 'path' => $rel]);
 
                     continue;
                 }
                 $items[$lang][$slug] = $parsed;
             } elseif (in_array($ext, self::IMAGE_EXT, true)) {
-                $images[strtolower($name)] = $path;
+                $images[$this->imageKey($name)] = $path;
             }
         }
 
@@ -99,7 +99,7 @@ class BlogImporter
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
         foreach ($iterator as $file) {
             if ($file->isFile() && in_array(strtolower($file->getExtension()), self::IMAGE_EXT, true) && ! str_starts_with($file->getFilename(), '.')) {
-                $out[strtolower($file->getFilename())] = str_replace('\\', '/', $file->getPathname());
+                $out[$this->imageKey($file->getFilename())] = str_replace('\\', '/', $file->getPathname());
             }
         }
 
@@ -153,7 +153,8 @@ class BlogImporter
             }
         }
 
-        $refs = $this->collectImageRefs($selected);
+        $hasArticles = (bool) ($disc['items']['en'] || $disc['items']['zh']);
+        $refs = $hasArticles ? $this->collectImageRefs($selected) : $this->collectUploadedImages($disc['images']);
         $found = count(array_filter(array_keys($refs), fn ($p) => isset($disc['images'][$this->imageKey($p)])));
 
         return [
@@ -161,6 +162,7 @@ class BlogImporter
             'selected' => $selected,
             'refs' => $refs,
             'counts' => [
+                'mode' => $hasArticles ? 'articles' : 'images',
                 'en' => count($disc['items']['en']),
                 'zh' => count($disc['items']['zh']),
                 'pairs' => count(array_intersect_key($disc['items']['en'], $disc['items']['zh'])),
@@ -203,7 +205,13 @@ class BlogImporter
         ];
         $this->createdCategories = 0;
 
-        $report('start', $c, ['info', "Memulai impor: {$total} artikel".($c['skipped'] ? ", {$c['skipped']} dilewati (sudah ada)" : '').'.']);
+        $imageTotal = $uploadImages ? count($plan['refs']) : 0;
+        $scope = $total > 0
+            ? "{$total} artikel".($imageTotal ? " dan {$imageTotal} gambar" : '')
+            : "{$imageTotal} gambar";
+        $report('start', $c, ['info', $c['skipped']
+            ? __('Memulai impor: :scope, :count artikel dilewati (sudah ada).', ['scope' => $scope, 'count' => $c['skipped']])
+            : __('Memulai impor: :scope.', ['scope' => $scope])]);
 
         // 1) gambar -> storage (di luar transaksi database; hasil dicatat agar bisa dilanjutkan bila terputus)
         $imageMap = [];
@@ -226,7 +234,7 @@ class BlogImporter
                     foreach (array_values($it['tags']) as $i => $tag) {
                         $cat = $lang === 'en'
                             ? $this->categoryByName('name_en', $tag)
-                            : $this->zhCategory($tag, $pairedEn && count($pairedEn['tags']) === count($it['tags']) ? ($enCats[$slug][$i] ?? null) : null);
+                            : $this->zhCategory($tag, $pairedEn ? ($enCats[$slug][$i] ?? null) : null);
                         if ($cat && ! in_array($cat->id, array_map(fn ($x) => $x->id, $cats), true)) {
                             $cats[] = $cat;
                         }
@@ -237,6 +245,11 @@ class BlogImporter
 
                     $html = HtmlSanitizer::clean((string) $converter->convert($it['body']));
                     $html = $this->rewriteBodyImages($html, $imageMap);
+                    $html = $this->removeMissingBodyImages($html, $imageMap);
+                    $coverUrl = $it['image'];
+                    if ($coverUrl && str_starts_with($coverUrl, '/images/blogs/') && ! isset($imageMap[$coverUrl])) {
+                        $coverUrl = null;
+                    }
 
                     $attrs = [
                         'translation_key' => $lang === 'en' || $pairedEn ? $slug : 'zh-'.strtolower(substr(md5($slug), 0, 8)),
@@ -244,14 +257,15 @@ class BlogImporter
                         'description' => $it['description'],
                         'body' => $html,
                         'format' => 'html',
-                        'content_lang' => $lang === 'zh' ? 'zh' : 'id',
+                        'content_lang' => $lang,
                         'status' => $status,
                         'pub_date' => $it['pub_date'],
                         'author_name' => $it['author'],
-                        'cover_url' => $it['image'],
+                        'cover_url' => $coverUrl,
                         'cover_alt' => null,
                         'cover_srcset' => null,
                         'cover_og_url' => null,
+                        'og_url' => null,
                     ];
                     if ($it['image'] && isset($imageMap[$it['image']])) {
                         $m = $imageMap[$it['image']];
@@ -259,6 +273,14 @@ class BlogImporter
                         $attrs['cover_alt'] = $it['title'];
                         $attrs['cover_srcset'] = $m['srcset'] ?? null;
                         $attrs['cover_og_url'] = $m['og_url'] ?? null;
+                        $attrs['og_url'] = $m['og_url'] ?: $m['url'];
+                    }
+                    if (! $attrs['og_url'] && $coverUrl) {
+                        $attrs['og_url'] = $coverUrl;
+                    }
+                    if (! $attrs['og_url'] && $imageMap) {
+                        $firstImage = reset($imageMap);
+                        $attrs['og_url'] = $firstImage['og_url'] ?: ($firstImage['inline_url'] ?: $firstImage['url']);
                     }
 
                     $existing = Post::withTrashed()->where('lang', $lang)->where('slug', $slug)->first();
@@ -267,11 +289,11 @@ class BlogImporter
                         $existing->update($attrs);
                         $post = $existing;
                         $c['updated']++;
-                        $verb = 'diperbarui';
+                        $verb = __('diperbarui');
                     } else {
                         $post = Post::create($attrs + ['lang' => $lang, 'slug' => $slug]);
                         $c['created']++;
-                        $verb = 'dibuat';
+                        $verb = __('dibuat');
                     }
 
                     $sync = [];
@@ -282,29 +304,44 @@ class BlogImporter
 
                     $c['posts_done']++;
                     $c['categories'] = $this->createdCategories;
-                    $warn = mb_strlen($it['description']) > 300 ? ' (deskripsi >300 karakter, perlu dipersingkat saat diedit)' : '';
+                    $warn = mb_strlen($it['description']) > 300 ? ' '.__('(deskripsi >300 karakter, perlu dipersingkat saat diedit)') : '';
                     $report('posts', $c, [$warn ? 'warn' : 'info', strtoupper($lang)."/{$slug}: {$verb}{$warn}"]);
                 }
             }
         });
 
         $c['categories'] = $this->createdCategories;
-        $report('done', $c, ['success', "Selesai: {$c['created']} artikel baru, {$c['updated']} diperbarui, {$c['skipped']} dilewati, {$c['categories']} kategori baru, {$c['images_done']} gambar diproses."]);
+        $imagesOk = $c['images_done'] - $c['images_failed'];
+        $summary = $total > 0
+            ? __(':created artikel baru, :updated diperbarui, :skipped dilewati, :categories kategori baru, :images gambar berhasil diproses', [
+                'created' => $c['created'], 'updated' => $c['updated'], 'skipped' => $c['skipped'],
+                'categories' => $c['categories'], 'images' => $imagesOk,
+            ])
+            : __(':images gambar berhasil diproses ke perpustakaan media', ['images' => $imagesOk]);
+        $report('done', $c, ['success', __('Selesai: :summary.', ['summary' => $summary])]);
 
         return $c;
     }
 
     // ------------------------------------------------------------------ gambar
 
-    private function imageKey(string $path): string
+    public function imageKey(string $path): string
     {
-        return strtolower(rawurldecode(basename($path)));
+        $base = html_entity_decode(basename(str_replace('\\', '/', $path)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $name = strtolower(rawurldecode($base));
+        $name = preg_replace_callback(
+            '/#u([0-9a-f]{4})/i',
+            fn (array $m) => mb_chr((int) hexdec($m[1]), 'UTF-8'),
+            $name
+        ) ?? $name;
+
+        return class_exists(\Normalizer::class) ? (\Normalizer::normalize($name, \Normalizer::FORM_C) ?: $name) : $name;
     }
 
     /**
      * Semua gambar /images/blogs/... yang dirujuk artikel terpilih.
      *
-     * @return array<string, array{kind:string, base:string, alt:string}>
+     * @return array<string, array{kind:string, base:string, alt:string, base_name?:string}>
      */
     private function collectImageRefs(array $selected): array
     {
@@ -331,9 +368,33 @@ class BlogImporter
     }
 
     /**
+     * Mode gambar saja: semua gambar valid diunggah ke perpustakaan media.
+     *
+     * @param  array<string,string>  $images  nama-file-huruf-kecil => path lokal
+     * @return array<string, array{kind:string, base:string, alt:string, base_name:string}>
+     */
+    private function collectUploadedImages(array $images): array
+    {
+        $refs = [];
+        foreach ($images as $file) {
+            $stem = pathinfo(basename($file), PATHINFO_FILENAME);
+            $alt = Text::cleanName(str_replace(['-', '_'], ' ', $stem)) ?: $stem;
+            $refs[$file] = [
+                'kind' => 'inline',
+                'base' => $stem,
+                'alt' => $alt,
+                'base_name' => Text::slugify($stem, 70) ?: 'gambar',
+            ];
+        }
+
+        return $refs;
+    }
+
+    /**
      * Unggah ke storage lewat pipeline yang sama dengan panel (WebP + varian + OG).
      *
      * @param  array<string,string>  $index  nama-file-huruf-kecil => path lokal
+     * @param  array<string, array{kind:string, base:string, alt:string, base_name?:string}>  $refs
      * @return array<string, array<string, mixed>>  path lama => info gambar baru
      */
     private function uploadImages(array $refs, array $index, ?string $mapFile, array &$c, callable $report): array
@@ -348,7 +409,7 @@ class BlogImporter
 
         $c['images_total'] = count($refs);
         $target = config('yifang.media.disk') === 's3' ? 'AWS S3' : 'penyimpanan lokal (public/uploads)';
-        $report('images', $c, ['info', "Mengunggah {$c['images_total']} gambar ke {$target} …"]);
+        $report('images', $c, ['info', __('Mengunggah :count gambar ke :target …', ['count' => $c['images_total'], 'target' => $target])]);
 
         foreach ($refs as $path => $ref) {
             $c['images_done']++;
@@ -362,15 +423,20 @@ class BlogImporter
             $file = $index[$this->imageKey($path)] ?? null;
             if (! $file || ! is_file($file)) {
                 $c['images_failed']++;
-                $report('images', $c, ['warn', "Gambar tidak ada di berkas yang diunggah: {$path}"]);
+                $report('images', $c, ['warn', __('Gambar tidak ada di berkas yang diunggah: :path', ['path' => $path])]);
 
                 continue;
             }
 
             try {
+                $baseName = $ref['base_name'] ?? Text::imageBaseName(
+                    $ref['base'],
+                    $ref['kind'],
+                    $ref['kind'] === 'inline' ? $ref['alt'] : ''
+                );
                 $r = $this->images->process(
                     (string) file_get_contents($file),
-                    Text::imageBaseName($ref['base'], $ref['kind'], $ref['kind'] === 'inline' ? $ref['alt'] : ''),
+                    $baseName,
                     $ref['kind'],
                     $ref['alt'],
                     null
@@ -378,7 +444,7 @@ class BlogImporter
             } catch (\Throwable $e) {
                 $c['images_failed']++;
                 $message = $e instanceof \Illuminate\Validation\ValidationException ? collect($e->errors())->flatten()->first() : $e->getMessage();
-                $report('images', $c, ['error', "Gagal mengunggah {$path}: {$message}"]);
+                $report('images', $c, ['error', __('Gagal mengunggah :path: :message', ['path' => $path, 'message' => $message])]);
 
                 continue;
             }
@@ -395,7 +461,7 @@ class BlogImporter
             if ($mapFile) {
                 file_put_contents($mapFile, json_encode($map, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
             }
-            $report('images', $c, ['info', 'Gambar: '.basename($path)]);
+            $report('images', $c, ['info', __('Gambar: :name', ['name' => basename($path)])]);
         }
 
         return $map;
@@ -427,6 +493,21 @@ class BlogImporter
         }, $html) ?? $html;
     }
 
+    /** Referensi gambar lokal yang tetap tidak ditemukan dihapus agar tidak menjadi broken link. */
+    private function removeMissingBodyImages(string $html, array $map): string
+    {
+        return preg_replace_callback('~<img\b[^>]*>~i', function ($m) use ($map) {
+            $tag = $m[0];
+            if (! preg_match('~\ssrc="([^"]+)"~', $tag, $src)) {
+                return $tag;
+            }
+
+            $url = html_entity_decode($src[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+            return str_starts_with($url, '/images/blogs/') && ! isset($map[$url]) ? '' : $tag;
+        }, $html) ?? $html;
+    }
+
     // ------------------------------------------------------------------ parsing & kategori
 
     /**
@@ -439,7 +520,7 @@ class BlogImporter
     {
         $raw = (string) preg_replace('/^\xEF\xBB\xBF/', '', $raw);
         if (! preg_match('/\A---[ \t]*(?:\r\n|\n|\r)(.*?)(?:\r\n|\n|\r)---[ \t]*(?:\r\n|\n|\r|\z)(.*)\z/su', $raw, $m)) {
-            return ['error' => 'tidak ada blok frontmatter (--- ... ---) di awal file'];
+            return ['error' => __('tidak ada blok frontmatter (--- ... ---) di awal file')];
         }
 
         $fm = $this->parseFrontmatter($m[1]);
@@ -447,10 +528,10 @@ class BlogImporter
         $title = trim((string) ($fm['title'] ?? ''));
         $pub = trim((string) ($fm['pubDate'] ?? ''));
         if ($title === '') {
-            return ['error' => 'frontmatter tidak punya "title"'];
+            return ['error' => __('frontmatter tidak punya "title"')];
         }
         if ($pub === '') {
-            return ['error' => 'frontmatter tidak punya "pubDate"'];
+            return ['error' => __('frontmatter tidak punya "pubDate"')];
         }
 
         if (preg_match('/^(\d{4}-\d{2}-\d{2})/u', $pub, $d)) {
@@ -458,7 +539,7 @@ class BlogImporter
         } elseif (($ts = strtotime($pub)) !== false) {
             $date = date('Y-m-d', $ts);
         } else {
-            return ['error' => "pubDate tidak dikenali: {$pub}"];
+            return ['error' => __('pubDate tidak dikenali: :date', ['date' => $pub])];
         }
 
         $tags = $fm['tags'] ?? [];
@@ -630,20 +711,23 @@ class BlogImporter
         return $cat;
     }
 
-    /** Kategori versi Mandarin: pakai pasangan EN (isi name_zh-nya) bila ada; selain itu cari/buat berdasarkan nama ZH. */
+    /** Kategori versi Simplified Chinese: pakai pasangan EN bila ada; selain itu cari/buat berdasarkan nama ZH. */
     private function zhCategory(string $name, ?Category $enCat): ?Category
     {
         if ($name === '') {
             return null;
         }
+        if ($enCat) {
+            if ($enCat->name_zh !== $name) {
+                $enCat->update(['name_zh' => $name]);
+            }
+
+            return $enCat;
+        }
+
         $byName = Category::where('name_zh', $name)->first();
         if ($byName) {
             return $byName;
-        }
-        if ($enCat && ! $enCat->name_zh) {
-            $enCat->update(['name_zh' => $name]);
-
-            return $enCat;
         }
 
         return $this->categoryByName('name_zh', $name);

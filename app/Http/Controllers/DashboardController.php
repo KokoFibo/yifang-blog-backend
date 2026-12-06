@@ -29,7 +29,7 @@ class DashboardController extends Controller
                 ])->all()
                 : [],
             'system' => [
-                'storage' => $storage->driver() === 's3' ? 'AWS S3' : 'Penyimpanan lokal',
+                'storage' => $storage->driver() === 's3' ? 'AWS S3' : __('Penyimpanan lokal'),
                 'ai' => $ai->configured() ? ($ai->provider() === 'gemini' ? 'Gemini' : 'Claude') : null,
                 'rebuild' => $build->enabled(),
             ],

@@ -22,7 +22,7 @@ class ResetPasswordMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Atur ulang password akun Yifang CMS');
+        return new Envelope(subject: __('Atur ulang password akun Yifang Blog'));
     }
 
     public function content(): Content

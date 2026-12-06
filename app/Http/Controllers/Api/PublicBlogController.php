@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Category;
 use App\Models\Post;
 use App\Models\SlugHistory;
 use Illuminate\Http\JsonResponse;
@@ -41,6 +42,13 @@ class PublicBlogController extends Controller
             'cover_og_url' => $p->cover_og_url,
             'og_url' => $p->og_url,
             'tags' => $p->tagNames(),
+            'categories' => $p->categories->map(fn (Category $c) => [
+                'id' => $c->id,
+                'slug' => $c->slug,
+                'name_en' => $c->name_en,
+                'name_zh' => $c->name_zh,
+                'name' => $c->nameFor($p->lang),
+            ])->values()->all(),
             'updated_at' => $p->updated_at?->toIso8601String(),
         ])->all();
 

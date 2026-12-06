@@ -7,7 +7,9 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DeveloperDashboardController;
 use App\Http\Controllers\ImportController;
+use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\ProfileController;
@@ -17,7 +19,7 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Panel admin Yifang CMS
+| Panel admin Yifang Blog
 |--------------------------------------------------------------------------
 | Tidak ada rute pendaftaran: akun hanya dibuat dari menu Pengguna.
 */
@@ -25,6 +27,9 @@ use Illuminate\Support\Facades\Route;
 // Gambar lama blog (/images/blogs/...) tinggal di situs publik; pratinjau editor mengalihkan ke sana.
 Route::get('/images/{path}', fn (string $path) => redirect()->away(config('yifang.frontend.url').'/images/'.$path))
     ->where('path', '.*');
+
+// Satu switcher bahasa global; pilihan disimpan di session.
+Route::post('/locale', LocaleController::class)->name('locale.update');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
@@ -87,10 +92,18 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::put('/roles/{role}', [RoleController::class, 'update'])->name('roles.update');
             Route::delete('/roles/{role}', [RoleController::class, 'destroy'])->name('roles.destroy');
         });
+
+        Route::get('/developer', DeveloperDashboardController::class)
+            ->middleware('developer')
+            ->name('developer.index');
+
         // Impor Blog: khusus Developer
         Route::middleware('developer')->prefix('import')->name('import.')->group(function () {
             Route::get('/', [ImportController::class, 'index'])->name('index');
-            Route::post('/upload', [ImportController::class, 'upload'])->name('upload');
+            Route::post('/begin', [ImportController::class, 'begin'])->name('begin');
+            Route::post('/{run}/zip', [ImportController::class, 'addZip'])->whereUuid('run')->name('zip');
+            Route::post('/{run}/files', [ImportController::class, 'addFiles'])->whereUuid('run')->name('files');
+            Route::post('/{run}/scan', [ImportController::class, 'scan'])->whereUuid('run')->name('scan');
             Route::post('/{run}/start', [ImportController::class, 'start'])->whereUuid('run')->name('start');
             Route::get('/{run}/status', [ImportController::class, 'status'])->whereUuid('run')->name('status');
         });

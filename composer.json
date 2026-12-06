@@ -1,7 +1,7 @@
 {
     "name": "yifang/backend",
     "type": "project",
-    "description": "Yifang CMS: backend Laravel + Inertia + Vue 3 + PrimeVue untuk mengelola konten blog Yifang Group.",
+    "description": "Yifang Blog: backend Laravel + Inertia + Vue 3 + PrimeVue untuk mengelola konten blog Yifang Group.",
     "license": "proprietary",
     "require": {
         "inertiajs/inertia-laravel": "^2.0",

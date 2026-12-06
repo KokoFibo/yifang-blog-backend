@@ -24,6 +24,7 @@ class HandleInertiaRequests extends Middleware
             'app' => [
                 'name' => config('app.name'),
                 'frontendUrl' => config('yifang.frontend.url'),
+                'locale' => app()->getLocale(),
             ],
             'auth' => [
                 'user' => $user ? [
@@ -32,7 +33,7 @@ class HandleInertiaRequests extends Middleware
                     'email' => $user->email,
                     'initials' => $user->initials(),
                     'role_slug' => $user->role->slug,
-                    'role_name' => $user->role->name,
+                    'role_name' => $user->role->displayName(),
                     'is_developer' => $user->isDeveloper(),
                     'permissions' => $user->permissionKeys(),
                 ] : null,

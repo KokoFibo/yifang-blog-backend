@@ -32,7 +32,7 @@ class PasswordResetController extends Controller
         $key = 'forgot:'.$request->ip();
         if (RateLimiter::tooManyAttempts($key, 5)) {
             throw ValidationException::withMessages([
-                'email' => 'Terlalu banyak permintaan. Coba lagi dalam '.max(1, (int) ceil(RateLimiter::availableIn($key) / 60)).' menit.',
+                'email' => __('Terlalu banyak permintaan. Coba lagi dalam :minutes menit.', ['minutes' => max(1, (int) ceil(RateLimiter::availableIn($key) / 60))]),
             ]);
         }
         RateLimiter::hit($key, 600);

@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { get, post } from '@/lib/http';
 import { useNotify } from './useNotify';
+import { useI18n } from '@/lib/i18n';
 
 /** Status & pemicu build ulang situs statis (tombol "Terbitkan ke situs"). */
 const state = ref({ enabled: false, state: 'idle', message: '' });
@@ -9,6 +10,7 @@ let users = 0;
 
 export function useBuild() {
     const notify = useNotify();
+    const { t } = useI18n();
     const busy = ref(false);
 
     async function refresh() {
@@ -31,11 +33,11 @@ export function useBuild() {
         busy.value = true;
         try {
             const r = await post('/ajax/build');
-            notify.ok(r.message, 'Build situs');
+            notify.ok(r.message, t('Site build'));
             await refresh();
             if (state.value.state === 'building') poll();
         } catch (e) {
-            notify.err(e, 'Build gagal dimulai');
+            notify.err(e, t('Site build could not start'));
         } finally {
             busy.value = false;
         }

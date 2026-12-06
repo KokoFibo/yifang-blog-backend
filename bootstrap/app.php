@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\ForcePasswordChange;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RequirePermission;
+use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\VerifyFrontendToken;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -24,7 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Aplikasi berjalan di belakang nginx: percayai header X-Forwarded-*
         $middleware->trustProxies(at: array_filter(explode(',', (string) env('TRUSTED_PROXIES', '127.0.0.1'))));
 
-        $middleware->web(append: [HandleInertiaRequests::class]);
+        $middleware->web(append: [SetLocale::class, HandleInertiaRequests::class]);
         // Sesi lain otomatis keluar saat password berubah
         $middleware->authenticateSessions();
 
@@ -52,8 +53,8 @@ return Application::configure(basePath: dirname(__DIR__))
                 return back()->with('toast', [
                     'id' => uniqid('t', true),
                     'severity' => 'warn',
-                    'summary' => 'Halaman kedaluwarsa',
-                    'detail' => 'Sesi formulir habis. Silakan coba lagi.',
+                    'summary' => __('Halaman kedaluwarsa'),
+                    'detail' => __('Sesi formulir habis. Silakan coba lagi.'),
                 ]);
             }
 

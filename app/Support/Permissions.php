@@ -8,6 +8,20 @@ final class Permissions
     /** Peran yang selalu memiliki semua izin dan tidak bisa diubah. */
     public const FULL_ACCESS_ROLES = ['developer', 'superadmin'];
 
+    /** Urutan hierarki: peran dengan level lebih tinggi dapat mengelola level di bawahnya. */
+    public const ROLE_LEVELS = [
+        'developer' => 5,
+        'superadmin' => 4,
+        'admin' => 3,
+        'editor' => 2,
+        'author' => 1,
+    ];
+
+    public static function roleLevel(string $slug): int
+    {
+        return self::ROLE_LEVELS[$slug] ?? 1;
+    }
+
     /** @return array<int, array{key:string, group:string, label:string}> */
     public static function all(): array
     {

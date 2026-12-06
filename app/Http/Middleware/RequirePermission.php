@@ -14,7 +14,7 @@ class RequirePermission
         $user = $request->user();
 
         if (! $user || ! $user->hasAnyPermission($permissions)) {
-            abort(403, 'Anda tidak punya izin untuk tindakan ini.');
+            abort(403, __('Anda tidak punya izin untuk tindakan ini.'));
         }
 
         return $next($request);

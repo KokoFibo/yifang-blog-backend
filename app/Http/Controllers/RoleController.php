@@ -25,14 +25,18 @@ class RoleController extends Controller
             'roles' => $roles->map(fn (Role $r) => [
                 'id' => $r->id,
                 'slug' => $r->slug,
-                'name' => $r->name,
-                'description' => $r->description,
+                'name' => $r->displayName(),
+                'description' => $r->displayDescription(),
                 'is_system' => $r->is_system,
                 'locked' => $r->isFullAccess(),
                 'permissions' => $r->effectivePermissions(),
                 'users_count' => $r->users_count,
             ])->all(),
-            'permissions' => Permissions::all(),
+            'permissions' => array_map(fn (array $p) => [
+                ...$p,
+                'group' => __($p['group']),
+                'label' => __($p['label']),
+            ], Permissions::all()),
         ]);
     }
 
@@ -98,6 +102,6 @@ class RoleController extends Controller
             'description' => ['nullable', 'string', 'max:250'],
             'permissions' => ['array'],
             'permissions.*' => ['string'],
-        ], ['name.unique' => 'Nama peran sudah dipakai.']);
+        ], ['name.unique' => __('Nama peran sudah dipakai.')]);
     }
 }

@@ -33,6 +33,7 @@ class ImportRun extends Command
         @ini_set('memory_limit', '768M');
 
         $opts = $store->options($id);
+        app()->setLocale(in_array($opts['locale'] ?? null, ['en', 'zh'], true) ? $opts['locale'] : 'en');
         $started = gmdate('c');
         $log = [];
         $counters = [];
@@ -59,7 +60,7 @@ class ImportRun extends Command
         };
 
         try {
-            $write('running', 'scan', 'Membaca file…');
+            $write('running', 'scan', __('Membaca file…'));
             $disc = $importer->discover($store->filesDir($id));
             $final = $importer->run($disc, [
                 'overwrite' => (bool) ($opts['overwrite'] ?? false),
@@ -69,13 +70,13 @@ class ImportRun extends Command
             ], $report);
 
             $counters = $final;
-            $write('done', 'done', "{$final['created']} artikel baru, {$final['updated']} diperbarui");
+            $write('done', 'done', __(':created artikel baru, :updated diperbarui', ['created' => $final['created'], 'updated' => $final['updated']]));
 
             $user = ! empty($opts['user_id']) ? User::find($opts['user_id']) : null;
             $audit->log($user, 'import.blog', 'post', null, "{$final['created']} baru, {$final['updated']} diperbarui, {$final['images_done']} gambar");
         } catch (\Throwable $e) {
             report($e);
-            $log[] = ['t' => gmdate('H:i:s'), 'level' => 'error', 'text' => 'Impor dibatalkan: '.$e->getMessage()];
+            $log[] = ['t' => gmdate('H:i:s'), 'level' => 'error', 'text' => __('Impor dibatalkan: :message', ['message' => $e->getMessage()])];
             $write('error', 'error', $e->getMessage());
 
             return self::FAILURE;

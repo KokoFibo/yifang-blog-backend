@@ -1,4 +1,4 @@
-# Panel admin Yifang CMS (Laravel). Ganti domain, path, dan versi PHP-FPM sesuai server.
+# Panel admin Yifang Blog (Laravel). Ganti domain, path, dan versi PHP-FPM sesuai server.
 server {
     listen 80;
     server_name admin.yifang.co.id;

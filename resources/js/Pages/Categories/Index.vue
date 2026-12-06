@@ -1,15 +1,20 @@
 <script setup>
-import { reactive, ref } from 'vue';
+import { reactive, ref, watch } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { useConfirm } from 'primevue/useconfirm';
 import PageHeader from '@/Components/PageHeader.vue';
+import { useI18n } from '@/lib/i18n';
 
 defineProps({ categories: { type: Array, required: true } });
 
 const confirm = useConfirm();
+const { t } = useI18n();
 const dialog = reactive({ open: false, id: null });
 const form = useForm({ name_en: '', name_zh: '' });
 const filter = ref('');
+const perPage = ref(10);
+const first = ref(0);
+watch(filter, () => (first.value = 0));
 
 function openNew() {
     dialog.id = null;
@@ -32,37 +37,41 @@ function save() {
 }
 function remove(c) {
     confirm.require({
-        header: 'Hapus kategori?',
-        message: `Kategori "${c.name_en || c.name_zh}" akan dihapus.`,
+        header: t('Delete category?'),
+        message: `"${c.name_en || c.name_zh}"`,
         icon: 'pi pi-trash',
-        rejectProps: { label: 'Batal', severity: 'secondary', outlined: true },
-        acceptProps: { label: 'Hapus', severity: 'danger' },
+        rejectProps: { label: t('Cancel'), severity: 'secondary', outlined: true },
+        acceptProps: { label: t('Delete'), severity: 'danger' },
         accept: () => router.delete(`/categories/${c.id}`, { preserveScroll: true }),
     });
 }
 </script>
 
 <template>
-    <Head title="Kategori" />
+    <Head :title="t('Categories')" />
 
-    <PageHeader title="Kategori" subtitle="Kelompokkan artikel agar mudah ditemukan pembaca.">
-        <Button label="Kategori baru" icon="pi pi-plus" @click="openNew" />
+    <PageHeader :title="t('Categories')" :subtitle="t('Manage blog categories in both languages.')">
+        <Button :label="t('New category')" icon="pi pi-plus" @click="openNew" />
     </PageHeader>
 
     <div class="card overflow-hidden">
-        <div class="border-b border-slate-100 p-4">
-            <IconField class="w-full sm:w-72"><InputIcon class="pi pi-search" /><InputText v-model="filter" placeholder="Cari kategori…" fluid /></IconField>
+        <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
+            <IconField class="w-full sm:w-72"><InputIcon class="pi pi-search" /><InputText v-model="filter" :placeholder="t('Search categories…')" fluid /></IconField>
+            <div class="flex items-center gap-2 sm:ml-auto">
+                <span class="text-xs text-slate-400">{{ t('Per page') }}</span>
+                <Select :model-value="perPage" :options="[5, 10]" class="w-24" @update:model-value="(v) => { perPage = v; first = 0; }" />
+            </div>
         </div>
-        <DataTable :value="categories" :global-filter-fields="['name_en', 'name_zh', 'slug']" :filters="{ global: { value: filter, matchMode: 'contains' } }" paginator :rows="15" data-key="id" row-hover class="p-datatable-lg">
-            <template #empty><p class="py-12 text-center text-slate-400">Belum ada kategori.</p></template>
-            <Column field="name_en" header="Indonesia / Inggris" sortable>
+        <DataTable :value="categories" :global-filter-fields="['name_en', 'name_zh', 'slug']" :filters="{ global: { value: filter, matchMode: 'contains' } }" paginator :rows="perPage" :first="first" :rows-per-page-options="[5, 10]" paginator-template="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink" data-key="id" row-hover scrollable table-style="min-width: 42rem" class="p-datatable-lg" @page="(e) => (first = e.first)">
+            <template #empty><p class="py-12 text-center text-slate-400">{{ t('No categories yet.') }}</p></template>
+            <Column field="name_en" :header="t('English')" sortable>
                 <template #body="{ data }"><span class="font-semibold text-slate-800">{{ data.name_en || '—' }}</span></template>
             </Column>
-            <Column field="name_zh" header="Mandarin" sortable>
+            <Column field="name_zh" :header="t('Chinese')" sortable>
                 <template #body="{ data }"><span class="text-slate-700">{{ data.name_zh || '—' }}</span></template>
             </Column>
             <Column field="slug" header="Slug"><template #body="{ data }"><code class="text-xs text-slate-400">{{ data.slug }}</code></template></Column>
-            <Column field="posts_count" header="Artikel" sortable style="width: 7rem"><template #body="{ data }"><Tag :value="String(data.posts_count)" severity="secondary" rounded /></template></Column>
+            <Column field="posts_count" :header="t('Articles')" sortable style="width: 7rem"><template #body="{ data }"><Tag :value="String(data.posts_count)" severity="secondary" rounded /></template></Column>
             <Column header="" style="width: 7rem">
                 <template #body="{ data }">
                     <div class="flex justify-end gap-0.5">
@@ -74,22 +83,22 @@ function remove(c) {
         </DataTable>
     </div>
 
-    <Dialog v-model:visible="dialog.open" modal :header="dialog.id ? 'Ubah kategori' : 'Kategori baru'" :style="{ width: '28rem', maxWidth: '94vw' }">
+    <Dialog v-model:visible="dialog.open" modal :header="dialog.id ? t('Edit category') : t('New category')" :style="{ width: '28rem', maxWidth: '94vw' }">
         <form class="space-y-4" @submit.prevent="save">
             <div>
-                <label class="field-label">Nama (Indonesia / Inggris)</label>
-                <InputText v-model="form.name_en" fluid maxlength="60" autofocus placeholder="mis. Manufaktur" :invalid="!!form.errors.name_en" />
+                <label class="field-label">{{ t('English name') }}</label>
+                <InputText v-model="form.name_en" fluid maxlength="60" autofocus :placeholder="t('e.g. Manufacturing')" :invalid="!!form.errors.name_en" />
                 <p v-if="form.errors.name_en" class="field-error">{{ form.errors.name_en }}</p>
             </div>
             <div>
-                <label class="field-label">Nama (Mandarin)</label>
-                <InputText v-model="form.name_zh" fluid maxlength="60" placeholder="mis. 制造业" :invalid="!!form.errors.name_zh" />
+                <label class="field-label">{{ t('Chinese name') }}</label>
+                <InputText v-model="form.name_zh" fluid maxlength="60" placeholder="例如 制造业" :invalid="!!form.errors.name_zh" />
                 <p v-if="form.errors.name_zh" class="field-error">{{ form.errors.name_zh }}</p>
             </div>
-            <p class="hint">Isi minimal satu. Artikel versi Indonesia memakai nama pertama, versi Mandarin memakai nama kedua.</p>
+            <p class="hint">{{ t('Both language names are required and saved in the same category record.') }}</p>
             <div class="flex justify-end gap-2 pt-2">
-                <Button type="button" label="Batal" severity="secondary" outlined @click="dialog.open = false" />
-                <Button type="submit" label="Simpan" icon="pi pi-check" :loading="form.processing" />
+                <Button type="button" :label="t('Cancel')" severity="secondary" outlined @click="dialog.open = false" />
+                <Button type="submit" :label="t('Save')" icon="pi pi-check" :loading="form.processing" :disabled="!form.name_en.trim() || !form.name_zh.trim()" />
             </div>
         </form>
     </Dialog>

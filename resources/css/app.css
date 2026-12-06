@@ -21,7 +21,7 @@
         scroll-behavior: smooth;
     }
     body {
-        @apply bg-slate-50 font-sans text-slate-700 antialiased;
+        @apply bg-slate-50 font-sans font-normal text-slate-700 antialiased;
         background-image:
             radial-gradient(900px 420px at 100% -10%, rgb(198 42 39 / 0.06), transparent 60%),
             radial-gradient(700px 360px at -10% 110%, rgb(198 42 39 / 0.04), transparent 60%);
@@ -52,7 +52,7 @@
         @apply text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400;
     }
     .page-title {
-        @apply text-2xl font-extrabold tracking-tight text-slate-900;
+        @apply text-2xl font-normal tracking-tight text-slate-900;
     }
     .link {
         @apply font-semibold text-brand hover:underline;
@@ -60,6 +60,16 @@
     .p-datatable-lg .p-datatable-tbody > tr > td {
         @apply py-3;
     }
+}
+
+/* Tampilan utama memakai bobot regular; elemen strong/b tetap menandai penekanan. */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    font-weight: 400;
 }
 
 /* ---------- Editor artikel (TipTap / ProseMirror) ---------- */

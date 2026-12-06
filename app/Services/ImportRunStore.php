@@ -18,7 +18,7 @@ class ImportRunStore
 {
     private const MAX_ENTRIES = 3000;
     private const MAX_MD_BYTES = 5 * 1024 * 1024;
-    private const MAX_IMAGE_BYTES = 30 * 1024 * 1024;
+    private const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
     private const MAX_TOTAL_BYTES = 400 * 1024 * 1024;
     private const KEEP_DAYS = 7;
 
@@ -157,16 +157,16 @@ class ImportRunStore
     public function extractZip(string $zipPath, string $dest): int
     {
         if (! class_exists(\ZipArchive::class)) {
-            throw new \RuntimeException('Ekstensi PHP "zip" belum aktif. Aktifkan extension=zip di php.ini.');
+            throw new \RuntimeException(__('Ekstensi PHP "zip" belum aktif. Aktifkan extension=zip di php.ini.'));
         }
 
         $zip = new \ZipArchive;
         if ($zip->open($zipPath) !== true) {
-            throw new \RuntimeException('File ZIP rusak atau tidak bisa dibuka.');
+            throw new \RuntimeException(__('File ZIP rusak atau tidak bisa dibuka.'));
         }
         if ($zip->numFiles > self::MAX_ENTRIES) {
             $zip->close();
-            throw new \RuntimeException('ZIP berisi terlalu banyak file (maks '.self::MAX_ENTRIES.').');
+            throw new \RuntimeException(__('ZIP berisi terlalu banyak file (maks :max).', ['max' => self::MAX_ENTRIES]));
         }
 
         File::ensureDirectoryExists($dest);
@@ -216,7 +216,7 @@ class ImportRunStore
                     fclose($out);
                     @unlink($target);
                     $zip->close();
-                    throw new \RuntimeException("File \"{$file}\" di dalam ZIP terlalu besar.");
+                    throw new \RuntimeException(__('File ":name" di dalam ZIP terlalu besar.', ['name' => $file]));
                 }
                 fwrite($out, $buf);
             }
@@ -231,6 +231,76 @@ class ImportRunStore
         return $written;
     }
 
+    // ------------------------------------------------------------------ folder (unggahan per batch)
+
+    /**
+     * Simpan satu file dari unggahan folder ke files/folder/{path-relatif}.
+     * Aturannya sama dengan extractZip: hanya .md dan gambar, tanpa path berbahaya, dengan batas ukuran.
+     * File yang tidak relevan (bukan .md/gambar, file tersembunyi) diabaikan tanpa error.
+     *
+     * @return bool true bila file disimpan
+     *
+     * @throws \RuntimeException bila batas jumlah/ukuran terlampaui
+     */
+    public function storeFolderFile(string $id, string $relPath, \Illuminate\Http\UploadedFile $file): bool
+    {
+        $name = str_replace('\\', '/', $relPath);
+        if ($name === '' || str_contains($name, "\0")) {
+            return false;
+        }
+        $parts = array_values(array_filter(explode('/', $name), fn ($p) => $p !== '' && $p !== '.'));
+        if (! $parts || in_array('..', $parts, true) || preg_match('/^[A-Za-z]:/', $parts[0])) {
+            return false; // path berbahaya
+        }
+        $base = end($parts);
+        if ($parts[0] === '__MACOSX' || str_starts_with($base, '.')) {
+            return false;
+        }
+
+        $ext = strtolower(pathinfo($base, PATHINFO_EXTENSION));
+        $isMd = $ext === 'md';
+        if (! $isMd && ! in_array($ext, BlogImporter::IMAGE_EXT, true)) {
+            return false;
+        }
+
+        $size = (int) $file->getSize();
+        if ($size > ($isMd ? self::MAX_MD_BYTES : self::MAX_IMAGE_BYTES)) {
+            throw new \RuntimeException(__('File ":name" terlalu besar.', ['name' => $base]));
+        }
+
+        [$count, $bytes] = $this->usage($this->filesDir($id));
+        if ($count >= self::MAX_ENTRIES) {
+            throw new \RuntimeException(__('Terlalu banyak file (maks :max).', ['max' => self::MAX_ENTRIES]));
+        }
+        if ($bytes + $size > self::MAX_TOTAL_BYTES) {
+            throw new \RuntimeException(__('Total ukuran file melebihi :max MB.', ['max' => self::MAX_TOTAL_BYTES / 1048576]));
+        }
+
+        $target = $this->filesDir($id).'/folder/'.implode('/', $parts);
+        File::ensureDirectoryExists(dirname($target));
+        $file->move(dirname($target), basename($target));
+
+        return true;
+    }
+
+    /** @return array{0:int,1:int} jumlah file dan total byte di folder kerja */
+    private function usage(string $dir): array
+    {
+        $count = 0;
+        $bytes = 0;
+        if (is_dir($dir)) {
+            $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
+            foreach ($it as $f) {
+                if ($f->isFile()) {
+                    $count++;
+                    $bytes += $f->getSize();
+                }
+            }
+        }
+
+        return [$count, $bytes];
+    }
+
     // ------------------------------------------------------------------ proses latar belakang
 
     /** Jalankan "php artisan yifang:import-run {id}" di latar belakang (tanpa menunggu). */
@@ -238,7 +308,7 @@ class ImportRunStore
     {
         $php = config('yifang.php_cli') ?: (new PhpExecutableFinder)->find(false);
         if (! $php) {
-            throw new \RuntimeException('PHP CLI tidak ditemukan. Isi PHP_CLI_BINARY di .env dengan path php (mis. C:/php/php.exe).');
+            throw new \RuntimeException(__('PHP CLI tidak ditemukan. Isi PHP_CLI_BINARY di .env dengan path php (mis. C:/php/php.exe).'));
         }
         $artisan = base_path('artisan');
 

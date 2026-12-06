@@ -36,7 +36,7 @@ class BuildService
         if ($status['state'] === 'building' && isset($status['startedAt'])) {
             $started = strtotime((string) $status['startedAt']);
             if ($started && time() - $started > self::STALE_SECONDS) {
-                return ['state' => 'error', 'message' => 'Build tidak selesai (timeout)'] + $status;
+                return ['state' => 'error', 'message' => __('Build tidak selesai (timeout)')] + $status;
             }
         }
 
@@ -47,7 +47,7 @@ class BuildService
     public function trigger(): array
     {
         if (! $this->enabled()) {
-            return ['ok' => false, 'message' => 'Build ulang otomatis nonaktif (FRONTEND_REBUILD_CMD kosong atau REBUILD_ENABLED=false).'];
+            return ['ok' => false, 'message' => __('Build ulang otomatis nonaktif (FRONTEND_REBUILD_CMD kosong atau REBUILD_ENABLED=false).')];
         }
 
         if (($this->status()['state'] ?? 'idle') === 'building') {
@@ -55,10 +55,10 @@ class BuildService
             $this->ensureDir((string) config('yifang.frontend.queue_file'));
             file_put_contents((string) config('yifang.frontend.queue_file'), '1');
 
-            return ['ok' => true, 'queued' => true, 'message' => 'Build sedang berjalan; perubahan terbaru diantrekan.'];
+            return ['ok' => true, 'queued' => true, 'message' => __('Build sedang berjalan; perubahan terbaru diantrekan.')];
         }
 
-        $this->writeStatus(['state' => 'building', 'startedAt' => gmdate('c'), 'message' => 'Memulai build…']);
+        $this->writeStatus(['state' => 'building', 'startedAt' => gmdate('c'), 'message' => __('Memulai build…')]);
 
         $process = Process::fromShellCommandline('nohup '.config('yifang.frontend.rebuild_command').' >/dev/null 2>&1 &');
         $process->setEnv([
@@ -70,12 +70,12 @@ class BuildService
         try {
             $process->run(); // shell langsung kembali; build berjalan di latar belakang
         } catch (\Throwable $e) {
-            $this->writeStatus(['state' => 'error', 'finishedAt' => gmdate('c'), 'message' => 'Gagal menjalankan build: '.$e->getMessage()]);
+            $this->writeStatus(['state' => 'error', 'finishedAt' => gmdate('c'), 'message' => __('Gagal menjalankan build: :message', ['message' => $e->getMessage()])]);
 
-            return ['ok' => false, 'message' => 'Gagal menjalankan build: '.$e->getMessage()];
+            return ['ok' => false, 'message' => __('Gagal menjalankan build: :message', ['message' => $e->getMessage()])];
         }
 
-        return ['ok' => true, 'message' => 'Build dimulai. Situs akan diperbarui dalam beberapa saat.'];
+        return ['ok' => true, 'message' => __('Build dimulai. Situs akan diperbarui dalam beberapa saat.')];
     }
 
     private function writeStatus(array $status): void

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\Permissions;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Lang;
 
 class Role extends Model
 {
@@ -33,5 +34,19 @@ class Role extends Model
     public function effectivePermissions(): array
     {
         return $this->isFullAccess() ? Permissions::keys() : Permissions::sanitize($this->permissions ?? []);
+    }
+
+    public function displayName(): string
+    {
+        $key = "roles.{$this->slug}.name";
+
+        return Lang::has($key) ? __($key) : $this->name;
+    }
+
+    public function displayDescription(): string
+    {
+        $key = "roles.{$this->slug}.description";
+
+        return Lang::has($key) ? __($key) : (string) $this->description;
     }
 }

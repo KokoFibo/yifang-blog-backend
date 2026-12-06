@@ -36,10 +36,10 @@ class ForcePasswordController extends Controller
         ]);
 
         if (! Hash::check($data['current_password'], $user->password)) {
-            throw ValidationException::withMessages(['current_password' => 'Password saat ini salah.']);
+            throw ValidationException::withMessages(['current_password' => __('Password saat ini salah.')]);
         }
         if ($data['current_password'] === $data['password']) {
-            throw ValidationException::withMessages(['password' => 'Password baru harus berbeda dari password saat ini.']);
+            throw ValidationException::withMessages(['password' => __('Password baru harus berbeda dari password saat ini.')]);
         }
 
         $user->forceFill(['password' => $data['password'], 'must_change_password' => false])->save();

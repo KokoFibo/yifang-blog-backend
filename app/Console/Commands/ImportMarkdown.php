@@ -49,7 +49,7 @@ class ImportMarkdown extends Command
         $this->info("Artikel: {$n['en']} EN, {$n['zh']} ZH, {$n['pairs']} pasangan; {$n['existing']} sudah ada di database.");
         $this->info("Gambar dirujuk: {$n['images_referenced']} (ditemukan {$n['images_found']}, hilang {$n['images_missing']}).");
         foreach ($plan['refs'] as $p => $_) {
-            if (! isset($disc['images'][strtolower(rawurldecode(basename($p)))])) {
+            if (! isset($disc['images'][$importer->imageKey($p)])) {
                 $this->warn("  hilang: {$p}");
             }
         }

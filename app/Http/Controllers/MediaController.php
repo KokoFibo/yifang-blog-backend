@@ -18,7 +18,8 @@ class MediaController extends Controller
 
     public function index(Request $request): Response
     {
-        $perPage = 24;
+        $perPage = (int) $request->query('per_page', 10);
+        $perPage = in_array($perPage, [5, 10], true) ? $perPage : 10;
         $query = Media::query()->orderByDesc('id');
 
         if (in_array($request->query('kind'), ['cover', 'inline', 'og'], true)) {
@@ -56,7 +57,7 @@ class MediaController extends Controller
     {
         $usage = $this->usage($media);
         if ($usage > 0 && ! $request->boolean('force')) {
-            return back()->with('toast', Toast::warn("Gambar ini dipakai di {$usage} artikel. Hapus paksa bila yakin.", 'Masih dipakai'));
+            return back()->with('toast', Toast::warn(__('Gambar ini dipakai di :count artikel. Hapus paksa bila yakin.', ['count' => $usage]), 'Masih dipakai'));
         }
 
         foreach ($this->keys($media) as $key) {

@@ -9,16 +9,18 @@ final class Toast
 {
     public static function make(string $severity, string $detail, ?string $summary = null): array
     {
+        $defaultSummary = match ($severity) {
+            'success' => 'Berhasil',
+            'info' => 'Info',
+            'warn' => 'Perhatian',
+            default => 'Gagal',
+        };
+
         return [
             'id' => (string) Str::uuid(),
             'severity' => $severity,
-            'summary' => $summary ?? match ($severity) {
-                'success' => 'Berhasil',
-                'info' => 'Info',
-                'warn' => 'Perhatian',
-                default => 'Gagal',
-            },
-            'detail' => $detail,
+            'summary' => __($summary ?? $defaultSummary),
+            'detail' => __($detail),
         ];
     }
 

@@ -35,7 +35,7 @@ class LoginController extends Controller
         if (RateLimiter::tooManyAttempts($emailKey, 5) || RateLimiter::tooManyAttempts($ipKey, 30)) {
             $wait = max(RateLimiter::availableIn($emailKey), RateLimiter::availableIn($ipKey));
             throw ValidationException::withMessages([
-                'email' => 'Terlalu banyak percobaan gagal. Coba lagi dalam '.max(1, (int) ceil($wait / 60)).' menit.',
+                'email' => __('Terlalu banyak percobaan gagal. Coba lagi dalam :minutes menit.', ['minutes' => max(1, (int) ceil($wait / 60))]),
             ]);
         }
 
@@ -48,7 +48,7 @@ class LoginController extends Controller
             RateLimiter::hit($emailKey, 900);
             RateLimiter::hit($ipKey, 900);
             // Pesan sengaja sama untuk email tak dikenal, password salah, atau akun nonaktif
-            throw ValidationException::withMessages(['email' => 'Email atau password salah, atau akun dinonaktifkan.']);
+            throw ValidationException::withMessages(['email' => __('Email atau password salah, atau akun dinonaktifkan.')]);
         }
 
         RateLimiter::clear($emailKey);
@@ -59,7 +59,7 @@ class LoginController extends Controller
         $audit->log($user, 'login', 'user', $user->id);
 
         return redirect()->intended(route('dashboard'))
-            ->with('toast', Toast::success('Selamat datang kembali, '.$user->name.'.', 'Berhasil masuk'));
+            ->with('toast', Toast::success(__('Selamat datang kembali, :name.', ['name' => $user->name]), 'Berhasil masuk'));
     }
 
     public function destroy(Request $request): RedirectResponse

@@ -1,4 +1,4 @@
-# Yifang CMS: backend
+# Yifang Blog: backend
 
 Backend pengelola konten blog **Yifang Group**, menggantikan panel admin yang dulu menumpang di dalam Astro.
 Frontend situs tetap **Astro** (statis) dan membaca artikel dari API backend ini saat build.
@@ -9,7 +9,7 @@ Frontend situs tetap **Astro** (statis) dan membaca artikel dari API backend ini
 | Antarmuka | Vue 3 + Inertia 2 + **PrimeVue 4 (versi gratis, tema Aura)** + Tailwind 4 |
 | Editor artikel | TipTap (sama seperti panel lama: warna, tabel, gambar dengan posisi, paste dari Word) |
 | Gambar | Intervention Image → WebP + varian 480/800/1200 + OG 1200×630, disimpan di AWS S3 (atau `public/uploads` saat development) |
-| AI | Google Gemini (terjemahan Indonesia → Mandarin, saran meta description); Claude sebagai alternatif |
+| AI | Google Gemini (terjemahan English → Chinese, saran meta description); Claude sebagai alternatif |
 
 **Tanpa komponen bawaan Laravel.** Tidak ada Breeze/Jetstream/Fortify/Livewire/Blade UI. Login, lupa & reset password,
 ganti password wajib, profil, toast, dan semua halaman dibuat sendiri dengan PrimeVue. Email reset password memakai template HTML
@@ -17,6 +17,9 @@ buatan sendiri (`resources/views/emails`); email tidak bisa memuat PrimeVue kare
 Yang dipakai dari Laravel hanya mesin inti (routing, session, CSRF, validasi, Eloquent, mailer, rate limiter).
 
 **Tidak ada halaman daftar (register).** Akun hanya bisa ditambah dari menu **Pengguna** oleh yang berizin.
+
+Bahasa panel default adalah **English**. Gunakan satu language switcher di header/login untuk memilih **English** atau
+**中文**. Pilihan disimpan di session dan berlaku untuk UI, validation error, toast, email, serta log impor.
 
 ---
 
@@ -81,10 +84,17 @@ Gambar statis lama `/images/blogs/...` tetap di situs publik; panel mengalihkan 
 
 Menu **Administrasi → Impor Blog** (hanya terlihat dan bisa dibuka oleh peran Developer):
 
-1. Siapkan ZIP: folder berisi `en/*.md` dan `zh/*.md` (mis. `content-archive/blog`) dan folder gambar (mis. `public/images/blogs`). Boleh satu ZIP atau beberapa ZIP.
+1. Siapkan ZIP atau pilih folder berisi artikel `.md`, gambar, atau keduanya. Artikel harus berada di `en/*.md` atau
+   `zh/*.md`; gambar boleh berada di folder mana pun.
 2. **Unggah & pindai** → pratinjau: jumlah artikel, pasangan terjemahan, yang sudah ada di database, gambar yang ditemukan/hilang.
 3. Atur: timpa artikel yang sudah ada (bawaan: dilewati), unggah gambar ke S3 (WebP + varian + OG, URL ditulis ulang), status hasil (terbit/draf).
 4. **Mulai impor** → berjalan di latar belakang dengan progress bar dan log. Artikel disimpan dalam satu transaksi (gagal = tidak ada yang tersimpan setengah).
+
+Aturan mode impor:
+
+- **Artikel saja:** artikel disimpan/diperbarui; gambar hanya diproses bila disebut oleh artikel.
+- **Gambar saja:** semua gambar valid masuk ke perpustakaan Media sebagai WebP dan varian responsif; tidak ada artikel yang dibuat.
+- **Artikel + gambar:** hanya gambar `/images/blogs/...` yang dirujuk artikel terpilih yang diunggah.
 
 Prasyarat: ekstensi PHP `zip` aktif; `upload_max_filesize` dan `post_max_size` di php.ini cukup besar (mis. 64M/80M) untuk ZIP gambar;
 bila impor tidak mau berjalan, isi `PHP_CLI_BINARY` di `.env` (mis. `C:/php/php.exe`).
@@ -116,8 +126,10 @@ Header: Authorization: Bearer <FRONTEND_API_TOKEN>
 ```
 
 Setiap artikel berisi: `lang, slug, translation_key, title, description, body, format, content_lang, pub_date, updated_date,
-author_name, cover_url, cover_alt, cover_srcset, cover_og_url, og_url, tags[], updated_at`.
-`tags` sudah berupa nama kategori dalam bahasa artikel, berurutan (pertama = kategori utama). `body` adalah HTML yang sudah disaring.
+author_name, cover_url, cover_alt, cover_srcset, cover_og_url, og_url, tags[], categories[], updated_at`.
+`tags` tetap berupa nama kategori dalam bahasa artikel untuk kompatibilitas. `categories[]` berisi `{id, slug, name_en,
+name_zh, name}` sehingga frontend dapat memakai satu record kategori dua bahasa untuk label dan filter. `body` adalah HTML
+yang sudah disaring.
 Integrasi sisi Astro (content loader, redirect, desain blog baru) dikerjakan pada tahap berikutnya.
 
 ## 6. Tombol "Terbitkan situs"
@@ -155,4 +167,4 @@ resources/js/lib          wysiwyg, word-paste, seo-text, http, format
 - GIF animasi diubah menjadi WebP **diam** (frame pertama).
 - Gambar OG dipotong dari tengah (center crop) ke 1200×630.
 - Penghapusan artikel bersifat *soft delete* (data tetap di database, slug dilepas).
-- Kategori yang dibuat saat menerjemahkan dengan AI bisa menjadi baris baru bila nama Mandarin belum ada; gabungkan nama EN/ZH di menu Kategori.
+- Kategori yang dibuat saat menerjemahkan dengan AI bisa menjadi baris baru bila nama Chinese belum ada; gabungkan nama EN/ZH di menu Kategori.

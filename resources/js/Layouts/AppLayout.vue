@@ -7,12 +7,15 @@ import { useFlashToast } from '@/composables/useFlashToast';
 import { usePermission } from '@/composables/usePermission';
 import { useBuild } from '@/composables/useBuild';
 import { timeAgo } from '@/lib/format';
+import { useI18n } from '@/lib/i18n';
+import LanguageSwitcher from '@/Components/LanguageSwitcher.vue';
 
 useFlashToast();
 
 const page = usePage();
 const { can, canAny } = usePermission();
 const build = useBuild();
+const { t } = useI18n();
 
 const user = computed(() => page.props.auth.user);
 const frontendUrl = computed(() => page.props.app.frontendUrl);
@@ -22,26 +25,36 @@ const userMenu = ref();
 const groups = computed(() =>
     [
         {
-            label: 'Utama',
+            label: t('Main'),
             items: [
-                { label: 'Dashboard', icon: 'pi-th-large', href: '/', exact: true },
-                { label: 'Artikel', icon: 'pi-file-edit', href: '/posts' },
+                { label: t('Dashboard'), icon: 'pi-th-large', href: '/', exact: true },
+                { label: t('Articles'), icon: 'pi-file-edit', href: '/posts' },
             ],
         },
         {
-            label: 'Konten',
+            label: t('Content'),
             items: [
-                { label: 'Kategori', icon: 'pi-tags', href: '/categories', show: can('categories.manage') },
-                { label: 'Media', icon: 'pi-images', href: '/media', show: canAny(['media.upload', 'media.manage']) },
+                { label: t('Categories'), icon: 'pi-tags', href: '/categories', show: can('categories.manage') },
+                { label: t('Images'), icon: 'pi-images', href: '/media', show: canAny(['media.upload', 'media.manage']) },
             ],
         },
         {
-            label: 'Administrasi',
+            label: t('Developer'),
             items: [
-                { label: 'Pengguna', icon: 'pi-users', href: '/users', show: can('users.manage') },
-                { label: 'Peran & Izin', icon: 'pi-shield', href: '/roles', show: can('roles.manage') },
-                { label: 'Aktivitas', icon: 'pi-history', href: '/activity', show: can('audit.view') },
-                { label: 'Impor Blog', icon: 'pi-cloud-upload', href: '/import', show: user.value.is_developer },
+                {
+                    label: t('Developer Dashboard'),
+                    icon: 'pi-cog',
+                    href: '/developer',
+                    show: user.value.is_developer,
+                },
+            ],
+        },
+        {
+            label: t('Administration'),
+            items: [
+                { label: t('Users'), icon: 'pi-users', href: '/users', show: can('users.manage') },
+                { label: t('Roles & Permissions'), icon: 'pi-shield', href: '/roles', show: can('roles.manage') },
+                { label: t('Activity'), icon: 'pi-history', href: '/activity', show: can('audit.view') },
             ],
         },
     ]
@@ -54,24 +67,24 @@ const isActive = (item) => {
     return item.exact ? path === item.href : path === item.href || path.startsWith(item.href + '/');
 };
 
-const menuItems = [
-    { label: 'Profil saya', icon: 'pi pi-user', command: () => router.visit('/profile') },
-    { label: 'Lihat situs', icon: 'pi pi-external-link', command: () => window.open(frontendUrl.value, '_blank') },
+const menuItems = computed(() => [
+    { label: t('My profile'), icon: 'pi pi-user', command: () => router.visit('/profile') },
+    { label: t('View site'), icon: 'pi pi-external-link', command: () => window.open(frontendUrl.value, '_blank') },
     { separator: true },
-    { label: 'Keluar', icon: 'pi pi-sign-out', command: () => router.post('/logout') },
-];
+    { label: t('Logout'), icon: 'pi pi-sign-out', command: () => router.post('/logout') },
+]);
 
 const buildLabel = computed(() => {
     const s = build.state.value;
-    if (s.state === 'building') return 'Membangun…';
-    return 'Terbitkan situs';
+    if (s.state === 'building') return t('Building…');
+    return t('Publish site');
 });
 const buildHint = computed(() => {
     const s = build.state.value;
-    if (s.state === 'building') return 'Build situs sedang berjalan';
-    if (s.state === 'error') return `Build terakhir gagal: ${s.message ?? ''}`;
-    if (s.state === 'done' && s.finishedAt) return `Build terakhir selesai ${timeAgo(s.finishedAt)}`;
-    return 'Bangun ulang situs agar perubahan tampil di web';
+    if (s.state === 'building') return t('Site build is running');
+    if (s.state === 'error') return `${t('Last build failed')}: ${s.message ?? ''}`;
+    if (s.state === 'done' && s.finishedAt) return `${t('Last build finished')} ${timeAgo(s.finishedAt)}`;
+    return t('Rebuild the site to publish changes');
 });
 </script>
 
@@ -83,10 +96,10 @@ const buildHint = computed(() => {
         <!-- Sidebar desktop -->
         <aside class="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-slate-200/70 bg-white lg:flex">
             <div class="flex h-14 shrink-0 items-center gap-3 border-b border-slate-100 px-5">
-                <span class="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-[#d6332f] to-[#a32120] text-base font-extrabold text-white shadow-sm">Y</span>
+                <span class="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-[#d6332f] to-[#a32120] text-base font-normal text-white shadow-sm">Y</span>
                 <div class="leading-tight">
-                    <p class="text-[15px] font-extrabold text-slate-900">Yifang CMS</p>
-                    <p class="text-[11px] font-medium text-slate-400">Panel konten</p>
+                    <p class="text-[15px] font-normal text-slate-900">Yifang Blog</p>
+                    <p class="text-[11px] font-normal text-slate-400">{{ t('Content panel') }}</p>
                 </div>
             </div>
             <nav class="thin-scroll flex-1 space-y-6 overflow-y-auto px-3 py-5">
@@ -106,7 +119,7 @@ const buildHint = computed(() => {
             </nav>
             <div class="border-t border-slate-100 p-3">
                 <a :href="frontendUrl" target="_blank" rel="noopener" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-semibold text-slate-500 transition hover:bg-slate-50 hover:text-slate-800">
-                    <i class="pi pi-external-link text-[13px]" /> Lihat situs
+                    <i class="pi pi-external-link text-[13px]" /> {{ t('View site') }}
                 </a>
             </div>
         </aside>
@@ -114,8 +127,8 @@ const buildHint = computed(() => {
         <!-- Sidebar mobile -->
         <Drawer v-model:visible="drawer" :show-close-icon="false" class="!w-72" :pt="{ header: { class: '!hidden' }, content: { class: '!p-0' } }">
             <div class="flex h-14 items-center gap-3 border-b border-slate-100 px-5">
-                <span class="grid h-9 w-9 place-items-center rounded-xl bg-brand text-base font-extrabold text-white">Y</span>
-                <p class="text-[15px] font-extrabold text-slate-900">Yifang CMS</p>
+                <span class="grid h-9 w-9 place-items-center rounded-xl bg-brand text-base font-normal text-white">Y</span>
+                <p class="text-[15px] font-normal text-slate-900">Yifang Blog</p>
             </div>
             <nav class="space-y-6 px-3 py-5">
                 <div v-for="g in groups" :key="g.label">
@@ -140,6 +153,7 @@ const buildHint = computed(() => {
             <Button icon="pi pi-bars" text severity="secondary" class="lg:!hidden" aria-label="Menu" @click="drawer = true" />
             <div class="flex-1" />
 
+            <LanguageSwitcher />
             <Button
                 v-if="can('site.rebuild') && build.state.value.enabled"
                 :label="buildLabel"
@@ -149,6 +163,20 @@ const buildHint = computed(() => {
                 outlined
                 :disabled="build.building.value"
                 :loading="build.busy.value"
+                class="hidden sm:inline-flex"
+                v-tooltip.bottom="buildHint"
+                @click="build.trigger"
+            />
+            <Button
+                v-if="can('site.rebuild') && build.state.value.enabled"
+                :icon="build.building.value ? 'pi pi-spin pi-spinner' : 'pi pi-cloud-upload'"
+                :severity="build.state.value.state === 'error' ? 'danger' : 'secondary'"
+                size="small"
+                outlined
+                :disabled="build.building.value"
+                :loading="build.busy.value"
+                class="sm:hidden"
+                aria-label="Publish site"
                 v-tooltip.bottom="buildHint"
                 @click="build.trigger"
             />

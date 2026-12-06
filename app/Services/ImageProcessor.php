@@ -51,22 +51,22 @@ class ImageProcessor
      * @param  string  $baseName  nama file dasar (ASCII) dari slug judul
      * @return array<string, mixed>  data media + info gambar untuk disisipkan ke artikel
      */
-    public function process(string $input, string $baseName, string $kind, string $alt, ?User $user): array
+    public function process(string $input, string $baseName, string $kind, string $alt, ?User $user, ?int $targetWidth = null): array
     {
         $max = (int) config('yifang.media.max_upload_bytes');
         if (strlen($input) > $max) {
-            throw ValidationException::withMessages(['file' => 'Ukuran file maksimal 12 MB']);
+            throw ValidationException::withMessages(['file' => __('Ukuran file maksimal 12 MB')]);
         }
         if (! self::sniff($input)) {
-            throw ValidationException::withMessages(['file' => 'Format tidak didukung. Gunakan JPG, PNG, WebP, GIF, atau AVIF']);
+            throw ValidationException::withMessages(['file' => __('Format tidak didukung. Gunakan JPG, PNG, WebP, GIF, atau AVIF')]);
         }
 
         $info = @getimagesizefromstring($input);
         if (! $info || ! $info[0] || ! $info[1]) {
-            throw ValidationException::withMessages(['file' => 'File gambar rusak atau tidak bisa dibaca']);
+            throw ValidationException::withMessages(['file' => __('File gambar rusak atau tidak bisa dibaca')]);
         }
         if ($info[0] * $info[1] > (int) config('yifang.media.max_pixels')) {
-            throw ValidationException::withMessages(['file' => 'Dimensi gambar terlalu besar']);
+            throw ValidationException::withMessages(['file' => __('Dimensi gambar terlalu besar')]);
         }
 
         $folder = $this->storage->prefix().'/'.gmdate('Y').'/'.gmdate('m');
@@ -90,7 +90,8 @@ class ImageProcessor
         }
 
         // ---- Gambar utama ----
-        $main = $this->load($input)->scaleDown(width: (int) config('yifang.media.max_width'));
+        $widthLimit = $targetWidth ?: (int) config('yifang.media.max_width');
+        $main = $this->load($input)->scaleDown(width: max(1, min($widthLimit, (int) config('yifang.media.max_width'))));
         $width = $main->width();
         $height = $main->height();
         $mainBin = (string) $main->toWebp(quality: 80);

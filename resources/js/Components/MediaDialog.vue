@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { get, qs, upload } from "@/lib/http";
 import { useNotify } from "@/composables/useNotify";
 import { bytes } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
 
 export interface PickedImage {
   id: number;
@@ -31,6 +32,7 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: "update:visible", v: boolean): void; (e: "pick", img: PickedImage): void }>();
 
 const notify = useNotify();
+const { t } = useI18n();
 const tab = ref("0");
 const file = ref<File | null>(null);
 const preview = ref("");
@@ -44,8 +46,13 @@ const loadingLib = ref(false);
 const q = ref("");
 const selected = ref<any>(null);
 
-const titles = { inline: "Sisipkan gambar", cover: "Gambar sampul", og: "Gambar OG (media sosial)" };
+const titles = computed(() => ({ inline: t("Insert image"), cover: t("Cover image"), og: t("OG image (social media)") }));
 const needsAlt = computed(() => props.mode !== "og");
+const alignOptions = computed(() => [
+  { l: `◧ ${t("Left")}`, v: "left" },
+  { l: `▣ ${t("Center")}`, v: "center" },
+  { l: `◨ ${t("Right")}`, v: "right" },
+]);
 
 watch(
   () => props.visible,
@@ -62,7 +69,7 @@ watch(
 );
 
 function setFile(f: File) {
-  if (!f.type.startsWith("image/")) return notify.warn("File harus berupa gambar");
+  if (!f.type.startsWith("image/")) return notify.warn(t("File must be an image."));
   file.value = f;
   if (preview.value) URL.revokeObjectURL(preview.value);
   preview.value = URL.createObjectURL(f);
@@ -132,8 +139,8 @@ function finish(m: any, inline?: Partial<PickedImage>) {
 
 async function doUpload() {
   if (!file.value) return;
-  if (!props.baseSlug) return notify.warn("Isi judul artikel dulu agar nama file gambar sesuai judul.");
-  if (needsAlt.value && !alt.value.trim()) return notify.warn("Isi alt text (deskripsi gambar) untuk SEO.");
+  if (!props.baseSlug) return notify.warn(t("Enter the article title first so the image filename follows the title."));
+  if (needsAlt.value && !alt.value.trim()) return notify.warn(t("Enter alt text for SEO."));
   busy.value = true;
   try {
     const fd = new FormData();
@@ -141,9 +148,10 @@ async function doUpload() {
     fd.append("kind", props.mode);
     fd.append("slug", props.baseSlug);
     fd.append("alt", alt.value);
+    fd.append("context", "editor");
     const m = await upload("/ajax/media", fd);
     const saved = Math.max(0, Math.round((1 - m.bytes_out / m.bytes_in) * 100));
-    notify.ok(`${bytes(m.bytes_in)} → ${bytes(m.bytes_out)} WebP (hemat ${saved}%)`, "Gambar diunggah");
+    notify.ok(`${bytes(m.bytes_in)} → ${bytes(m.bytes_out)} WebP (${saved}% ${t("saved")})`, t("Image uploaded"));
     finish(m, { inlineUrl: m.inline_url, inlineWidth: m.inline_width, inlineHeight: m.inline_height, inlineSrcset: m.inline_srcset });
   } catch (e) {
     notify.err(e);
@@ -156,7 +164,7 @@ function useSelected() {
   const m = selected.value;
   if (!m) return;
   if (needsAlt.value && !alt.value.trim()) alt.value = m.alt ?? "";
-  if (needsAlt.value && !alt.value.trim()) return notify.warn("Isi alt text (deskripsi gambar) untuk SEO.");
+  if (needsAlt.value && !alt.value.trim()) return notify.warn(t("Enter alt text for SEO."));
   finish(m, props.mode === "inline" ? inlineFrom(m) : undefined);
 }
 </script>
@@ -165,12 +173,12 @@ function useSelected() {
   <Dialog :visible="visible" modal :header="titles[mode]" :style="{ width: '54rem', maxWidth: '96vw' }" @update:visible="(v) => emit('update:visible', v)">
     <Tabs v-model:value="tab">
       <TabList>
-        <Tab value="0"><i class="pi pi-upload mr-2" />Unggah baru</Tab>
-        <Tab value="1"><i class="pi pi-images mr-2" />Perpustakaan</Tab>
+        <Tab value="0"><i class="pi pi-upload mr-2" />{{ t("Upload new") }}</Tab>
+        <Tab value="1"><i class="pi pi-images mr-2" />{{ t("Library") }}</Tab>
       </TabList>
       <TabPanels class="!px-0 !pb-0">
         <TabPanel value="0">
-          <Message v-if="!baseSlug" severity="warn" :closable="false" class="mb-4"><span class="text-xs">Isi judul artikel dulu: nama file gambar mengikuti judul.</span></Message>
+          <Message v-if="!baseSlug" severity="warn" :closable="false" class="mb-4"><span class="text-xs">{{ t("Choose an article title first: the file name follows the title.") }}</span></Message>
           <div
             class="flex min-h-[12rem] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 p-4 text-center transition hover:border-brand/50"
             @click="fileInput?.click()"
@@ -180,33 +188,33 @@ function useSelected() {
             <img v-if="preview" :src="preview" alt="" class="max-h-48 rounded-lg" />
             <template v-else>
               <i class="pi pi-cloud-upload mb-2 text-3xl text-slate-300" />
-              <p class="text-[13px] font-semibold text-slate-600">Klik atau seret gambar ke sini</p>
-              <p class="hint mt-1">JPG, PNG, WebP, GIF, AVIF · maks 12 MB · otomatis jadi WebP</p>
+              <p class="text-[13px] font-semibold text-slate-600">{{ t("Click or drag an image here") }}</p>
+              <p class="hint mt-1">{{ t("JPG, PNG, WebP, GIF, AVIF · max 12 MB · converted to WebP") }}</p>
             </template>
           </div>
           <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" class="hidden" @change="onPick" />
 
           <div class="mt-4 space-y-4">
             <div v-if="needsAlt">
-              <label class="field-label">Alt text (deskripsi gambar, juga untuk nama file)</label>
-              <InputText v-model="alt" class="w-full" maxlength="200" placeholder="mis. Diagram posisi lidah untuk bunyi Zh Ch Sh" />
+              <label class="field-label">{{ t("Alt text (image description and file name)") }}</label>
+              <InputText v-model="alt" class="w-full" maxlength="200" :placeholder="t('e.g. Product assembly diagram')" />
             </div>
             <div v-if="mode === 'inline'">
-              <label class="field-label">Posisi</label>
-              <SelectButton v-model="align" :options="[{ l: '◧ Kiri', v: 'left' }, { l: '▣ Tengah', v: 'center' }, { l: '◨ Kanan', v: 'right' }]" option-label="l" option-value="v" :allow-empty="false" />
+              <label class="field-label">{{ t("Position") }}</label>
+              <SelectButton v-model="align" :options="alignOptions" option-label="l" option-value="v" :allow-empty="false" />
             </div>
-            <p v-if="mode === 'og'" class="hint">Gambar dipotong otomatis ke 1200×630 px (rasio kartu media sosial).</p>
+            <p v-if="mode === 'og'" class="hint">{{ t("Image cropped automatically to 1200×630 px.") }}</p>
           </div>
-          <div class="mt-5 flex justify-end"><Button :label="mode === 'inline' ? 'Unggah & sisipkan' : 'Unggah & pakai'" icon="pi pi-check" :disabled="!file" :loading="busy" @click="doUpload" /></div>
+          <div class="mt-5 flex justify-end"><Button :label="mode === 'inline' ? t('Upload & insert') : t('Upload & use')" icon="pi pi-check" :disabled="!file" :loading="busy" @click="doUpload" /></div>
         </TabPanel>
 
         <TabPanel value="1">
-          <div class="mb-3 flex items-center justify-between gap-3">
-            <IconField><InputIcon class="pi pi-search" /><InputText v-model="q" placeholder="Cari…" class="w-64" /></IconField>
-            <span v-if="mode === 'og'" class="hint">Menampilkan gambar OG yang pernah diunggah.</span>
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <IconField><InputIcon class="pi pi-search" /><InputText v-model="q" :placeholder="t('Search…')" class="w-full sm:w-64" /></IconField>
+            <span v-if="mode === 'og'" class="hint">{{ t("Showing previously uploaded OG images.") }}</span>
           </div>
           <div v-if="loadingLib" class="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6"><Skeleton v-for="n in 12" :key="n" height="5.5rem" /></div>
-          <p v-else-if="!library.length" class="py-10 text-center text-slate-400">Belum ada gambar.</p>
+          <p v-else-if="!library.length" class="py-10 text-center text-slate-400">{{ t("No images yet.") }}</p>
           <div v-else class="grid max-h-[22rem] grid-cols-3 gap-3 overflow-y-auto pr-1 sm:grid-cols-4 md:grid-cols-6">
             <button
               v-for="m in library"
@@ -220,15 +228,15 @@ function useSelected() {
           </div>
           <div v-if="selected" class="mt-4 space-y-4 border-t border-slate-100 pt-4">
             <div v-if="needsAlt">
-              <label class="field-label">Alt text</label>
+              <label class="field-label">{{ t("Alt text") }}</label>
               <InputText v-model="alt" class="w-full" maxlength="200" />
             </div>
             <div v-if="mode === 'inline'">
-              <label class="field-label">Posisi</label>
-              <SelectButton v-model="align" :options="[{ l: '◧ Kiri', v: 'left' }, { l: '▣ Tengah', v: 'center' }, { l: '◨ Kanan', v: 'right' }]" option-label="l" option-value="v" :allow-empty="false" />
+              <label class="field-label">{{ t("Position") }}</label>
+              <SelectButton v-model="align" :options="alignOptions" option-label="l" option-value="v" :allow-empty="false" />
             </div>
           </div>
-          <div class="mt-5 flex justify-end"><Button label="Pakai gambar ini" icon="pi pi-check" :disabled="!selected" @click="useSelected" /></div>
+          <div class="mt-5 flex justify-end"><Button :label="t('Use this image')" icon="pi pi-check" :disabled="!selected" @click="useSelected" /></div>
         </TabPanel>
       </TabPanels>
     </Tabs>

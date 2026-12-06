@@ -67,8 +67,8 @@ class PostRequest extends FormRequest
                         : $len <= 160 && preg_match(self::SLUG_EN, $value);
                     if (! $ok) {
                         $fail($zh
-                            ? 'Slug hanya boleh karakter Mandarin, huruf, angka, dan tanda hubung (maks 60 karakter)'
-                            : 'Slug hanya boleh huruf, angka, dan tanda hubung');
+                            ? __('Slug hanya boleh karakter Chinese, huruf, angka, dan tanda hubung (maks 60 karakter)')
+                            : __('Slug hanya boleh huruf, angka, dan tanda hubung'));
                     }
                 },
             ],
@@ -84,7 +84,7 @@ class PostRequest extends FormRequest
             'author_name' => ['required', 'string', 'max:100'],
             'tags' => ['array', 'max:8', $published ? 'min:1' : 'min:0'],
             'tags.*' => ['string', 'max:40'],
-            'cover_url' => ['nullable', 'string', new AllowedImageUrl('Gambar sampul')],
+            'cover_url' => ['nullable', 'string', new AllowedImageUrl(__('Gambar sampul'))],
             'cover_alt' => ['nullable', 'string', 'max:250'],
             'cover_srcset' => ['nullable', 'string', 'max:1500', function (string $attr, mixed $value, \Closure $fail) {
                 if ($value === null || $value === '') {
@@ -99,25 +99,25 @@ class PostRequest extends FormRequest
                     }
                 }
                 if (! $ok) {
-                    $fail('srcset sampul tidak valid');
+                    $fail(__('srcset sampul tidak valid'));
                 }
             }],
-            'cover_og_url' => ['nullable', 'string', new AllowedImageUrl('Gambar OG sampul')],
-            'og_url' => ['nullable', 'string', new AllowedImageUrl('Gambar OG')],
+            'cover_og_url' => ['nullable', 'string', new AllowedImageUrl(__('Gambar OG sampul'))],
+            'og_url' => ['nullable', 'string', new AllowedImageUrl(__('Gambar OG'))],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'title.min' => 'Judul minimal :min karakter untuk diterbitkan',
-            'title.max' => 'Judul maksimal :max karakter',
-            'description.required' => 'Deskripsi wajib diisi (minimal 20 karakter) untuk diterbitkan',
-            'description.min' => 'Deskripsi minimal :min karakter untuk diterbitkan',
-            'tags.min' => 'Pilih minimal 1 kategori untuk diterbitkan',
-            'tags.max' => 'Maksimal 8 kategori',
-            'pub_date.date_format' => 'Tanggal terbit tidak valid',
-            'translation_key.regex' => 'Kunci terjemahan tidak valid (harus slug Latin)',
+            'title.min' => __('Judul minimal :min karakter untuk diterbitkan', ['min' => 5]),
+            'title.max' => __('Judul maksimal :max karakter', ['max' => 200]),
+            'description.required' => __('Deskripsi wajib diisi (minimal 20 karakter) untuk diterbitkan'),
+            'description.min' => __('Deskripsi minimal :min karakter untuk diterbitkan', ['min' => 20]),
+            'tags.min' => __('Pilih minimal 1 kategori untuk diterbitkan'),
+            'tags.max' => __('Maksimal 8 kategori'),
+            'pub_date.date_format' => __('Tanggal terbit tidak valid'),
+            'translation_key.regex' => __('Kunci terjemahan tidak valid (harus slug Latin)'),
         ];
     }
 
@@ -130,7 +130,7 @@ class PostRequest extends FormRequest
             if ($this->input('status') === 'published') {
                 $text = trim(strip_tags((string) $this->input('body', '')));
                 if (mb_strlen($text) < 50) {
-                    $v->errors()->add('body', 'Isi artikel terlalu pendek untuk diterbitkan');
+                    $v->errors()->add('body', __('Isi artikel terlalu pendek untuk diterbitkan'));
                 }
             }
         });

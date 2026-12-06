@@ -24,7 +24,7 @@ class EnsureUserIsActive
                 return response()->json(['message' => 'Akun dinonaktifkan.'], 401);
             }
 
-            return redirect()->route('login')->with('toast', Toast::error('Akun Anda dinonaktifkan.'));
+            return redirect()->route('login')->with('toast', Toast::error(__('Akun Anda dinonaktifkan.')));
         }
 
         return $next($request);

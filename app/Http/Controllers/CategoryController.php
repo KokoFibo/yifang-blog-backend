@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Services\AuditLogger;
+use App\Services\BuildService;
 use App\Services\CategoryService;
 use App\Support\Toast;
 use Illuminate\Http\RedirectResponse;
@@ -13,7 +14,11 @@ use Inertia\Response;
 
 class CategoryController extends Controller
 {
-    public function __construct(private CategoryService $categories, private AuditLogger $audit) {}
+    public function __construct(
+        private CategoryService $categories,
+        private AuditLogger $audit,
+        private BuildService $build
+    ) {}
 
     public function index(): Response
     {
@@ -32,18 +37,32 @@ class CategoryController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate(['name_en' => ['nullable', 'string', 'max:60'], 'name_zh' => ['nullable', 'string', 'max:60']]);
+        $data = $request->validate([
+            'name_en' => ['required', 'string', 'max:60'],
+            'name_zh' => ['required', 'string', 'max:60'],
+        ], [
+            'name_en.required' => __('English category name is required.'),
+            'name_zh.required' => __('Chinese category name is required.'),
+        ]);
         $category = $this->categories->create($data);
         $this->audit->log($request->user(), 'category.create', 'category', $category->id, $category->name_en ?: $category->name_zh);
+        $this->queueRebuild();
 
         return back()->with('toast', Toast::success('Kategori ditambahkan.'));
     }
 
     public function update(Request $request, Category $category): RedirectResponse
     {
-        $data = $request->validate(['name_en' => ['nullable', 'string', 'max:60'], 'name_zh' => ['nullable', 'string', 'max:60']]);
+        $data = $request->validate([
+            'name_en' => ['required', 'string', 'max:60'],
+            'name_zh' => ['required', 'string', 'max:60'],
+        ], [
+            'name_en.required' => __('English category name is required.'),
+            'name_zh.required' => __('Chinese category name is required.'),
+        ]);
         $this->categories->update($category, $data);
         $this->audit->log($request->user(), 'category.update', 'category', $category->id, $category->name_en ?: $category->name_zh);
+        $this->queueRebuild();
 
         return back()->with('toast', Toast::success('Kategori diperbarui.'));
     }
@@ -54,12 +73,22 @@ class CategoryController extends Controller
         // Kategori yang masih dipakai artikel yang belum dihapus tidak boleh dihapus
         $inUse = $category->posts()->count();
         if ($inUse > 0) {
-            return back()->with('toast', Toast::warn("Kategori \"{$name}\" masih dipakai {$inUse} artikel. Lepaskan dari artikel terlebih dahulu.", 'Tidak bisa dihapus'));
+            return back()->with('toast', Toast::warn(__('Kategori ":name" masih dipakai :count artikel. Lepaskan dari artikel terlebih dahulu.', ['name' => $name, 'count' => $inUse]), 'Tidak bisa dihapus'));
         }
 
         $category->delete();
         $this->audit->log($request->user(), 'category.delete', 'category', $category->id, $name);
+        $this->queueRebuild();
 
         return back()->with('toast', Toast::success('Kategori dihapus.'));
+    }
+
+    private function queueRebuild(): void
+    {
+        try {
+            $this->build->trigger();
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 }

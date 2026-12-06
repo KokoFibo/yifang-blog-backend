@@ -8,12 +8,16 @@ use App\Models\Post;
 use App\Models\SlugHistory;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class PostService
 {
-    public function __construct(private CategoryService $categories) {}
+    public function __construct(
+        private CategoryService $categories,
+        private ArticleFormatSynchronizer $formats
+    ) {}
 
     /** Tanggal hari ini menurut zona waktu editor (WIB), untuk tanggal terbit/diperbarui. */
     public static function today(): string
@@ -26,7 +30,7 @@ class PostService
     {
         return DB::transaction(function () use ($v, $user) {
             if (Post::where('lang', $v['lang'])->where('slug', $v['slug'])->exists()) {
-                throw ValidationException::withMessages(['slug' => 'Slug sudah dipakai artikel lain']);
+                throw ValidationException::withMessages(['slug' => __('Slug sudah dipakai artikel lain')]);
             }
             // slug ini mungkin pernah dipakai artikel lain yang kemudian diganti: lepaskan dari riwayat redirect
             SlugHistory::where('lang', $v['lang'])->where('old_slug', $v['slug'])->delete();
@@ -41,6 +45,7 @@ class PostService
                 'updated_by' => $user->id,
             ]);
             $this->syncCategories($post, $v['tags']);
+            $this->syncSiblingMeta($post, $user);
 
             return $post;
         });
@@ -54,7 +59,7 @@ class PostService
             if ($renamed) {
                 $taken = Post::where('lang', $post->lang)->where('slug', $v['slug'])->where('id', '<>', $post->id)->exists();
                 if ($taken) {
-                    throw ValidationException::withMessages(['slug' => 'Slug sudah dipakai artikel lain']);
+                    throw ValidationException::withMessages(['slug' => __('Slug sudah dipakai artikel lain')]);
                 }
                 // URL lama -> redirect 301 ke slug baru; slug baru dilepas dari riwayat jika pernah dipakai
                 SlugHistory::where('lang', $post->lang)->where('old_slug', $v['slug'])->delete();
@@ -74,12 +79,13 @@ class PostService
                 ? $today
                 : $post->updated_date;
 
-            $post->update($this->fields($v) + [
+            $post->update($this->fields($v, $post) + [
                 'translation_key' => $key,
                 'updated_date' => $updatedDate,
                 'updated_by' => $user->id,
             ]);
             $this->syncCategories($post, $v['tags']);
+            $this->syncSiblingMeta($post, $user);
 
             return $post->refresh();
         });
@@ -126,6 +132,71 @@ class PostService
         $post->categories()->sync($sync);
     }
 
+    /**
+     * Samakan kategori, metadata gambar, dan format isi pada pasangan terjemahan.
+     * Teks, judul, deskripsi, slug, status, dan tanggal terbit tetap independen.
+     */
+    private function syncSiblingMeta(Post $post, User $user): void
+    {
+        $sibling = Post::query()
+            ->where('translation_key', $post->translation_key)
+            ->where('lang', '<>', $post->lang)
+            ->first();
+        if (! $sibling) {
+            return;
+        }
+
+        $imageFields = ['cover_url', 'cover_alt', 'cover_srcset', 'cover_og_url', 'og_url'];
+        $imageChanged = false;
+        foreach ($imageFields as $field) {
+            if ($sibling->{$field} !== $post->{$field}) {
+                $imageChanged = true;
+                break;
+            }
+        }
+
+        $desiredCategories = $post->categories()
+            ->get()
+            ->mapWithKeys(fn (Category $category) => [$category->id => ['position' => (int) $category->pivot->position]])
+            ->all();
+        $currentCategories = $sibling->categories()
+            ->get()
+            ->mapWithKeys(fn (Category $category) => [$category->id => ['position' => (int) $category->pivot->position]])
+            ->all();
+        ksort($desiredCategories);
+        ksort($currentCategories);
+        $categoriesChanged = $desiredCategories !== $currentCategories;
+
+        $formatSync = $this->formats->sync((string) $post->body, (string) $sibling->body);
+        if ($formatSync['warnings']) {
+            Log::warning('Article formatting synchronization was partial.', [
+                'source_post' => $post->id,
+                'target_post' => $sibling->id,
+                'warnings' => $formatSync['warnings'],
+            ]);
+        }
+        $bodyChanged = $formatSync['changed'];
+        if (! $imageChanged && ! $categoriesChanged && ! $bodyChanged) {
+            return;
+        }
+
+        $sibling->forceFill([
+            'body' => $formatSync['html'],
+            'format' => $post->format,
+            'cover_url' => $post->cover_url,
+            'cover_alt' => $post->cover_alt,
+            'cover_srcset' => $post->cover_srcset,
+            'cover_og_url' => $post->cover_og_url,
+            'og_url' => $post->og_url,
+            'updated_by' => $user->id,
+            'updated_date' => $sibling->status === 'published' ? self::today() : $sibling->updated_date,
+        ])->save();
+
+        if ($categoriesChanged) {
+            $sibling->categories()->sync($desiredCategories);
+        }
+    }
+
     /** @return array<string, mixed> */
     public function dashboardStats(): array
     {
@@ -160,8 +231,17 @@ class PostService
     }
 
     /** Kolom artikel yang diisi dari form (tanpa lang, kunci terjemahan, dan penanda pengguna). */
-    private function fields(array $v): array
+    private function fields(array $v, ?Post $existing = null): array
     {
+        $coverUrl = $v['cover_url'] ?? null;
+        $coverOgUrl = $v['cover_og_url'] ?? null;
+        $incomingOg = $v['og_url'] ?? null;
+        $automaticOg = ! $existing
+            || ! $existing->og_url
+            || in_array($existing->og_url, array_filter([$existing->cover_og_url, $existing->cover_url]), true);
+        $keepIncomingOg = $incomingOg !== null
+            && (! $automaticOg || $incomingOg !== $existing?->og_url);
+
         return [
             'slug' => $v['slug'],
             'title' => $v['title'],
@@ -171,11 +251,11 @@ class PostService
             'status' => $v['status'],
             'pub_date' => $v['pub_date'],
             'author_name' => $v['author_name'],
-            'cover_url' => $v['cover_url'] ?? null,
+            'cover_url' => $coverUrl,
             'cover_alt' => $v['cover_alt'] ?? null,
             'cover_srcset' => $v['cover_srcset'] ?? null,
-            'cover_og_url' => $v['cover_og_url'] ?? null,
-            'og_url' => $v['og_url'] ?? null,
+            'cover_og_url' => $coverOgUrl,
+            'og_url' => $keepIncomingOg ? $incomingOg : ($coverOgUrl ?: $coverUrl),
         ];
     }
 }

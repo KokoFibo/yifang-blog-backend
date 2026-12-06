@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Support\Permissions;
 use App\Support\Toast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,14 +38,14 @@ class UserController extends Controller
                 'must_change_password' => $u->must_change_password,
                 'role_id' => $u->role_id,
                 'role_slug' => $u->role->slug,
-                'role_name' => $u->role->name,
+                'role_name' => $u->role->displayName(),
                 'last_login_at' => $u->last_login_at?->toIso8601String(),
                 'created_at' => $u->created_at?->toIso8601String(),
                 'is_self' => $u->id === $actor->id,
                 'locked' => ! $this->canManage($actor, $u),
             ])->all(),
             'roles' => $this->assignableRoles($actor)->map(fn (Role $r) => [
-                'id' => $r->id, 'slug' => $r->slug, 'name' => $r->name, 'description' => $r->description,
+                'id' => $r->id, 'slug' => $r->slug, 'name' => $r->displayName(), 'description' => $r->displayDescription(),
             ])->values()->all(),
         ]);
     }
@@ -59,7 +60,7 @@ class UserController extends Controller
             'role_id' => ['required', 'integer', Rule::in($this->assignableRoles($actor)->pluck('id')->all())],
             'password' => ['required', Password::defaults()],
             'must_change_password' => ['boolean'],
-        ], ['role_id.in' => 'Peran tidak tersedia untuk Anda.', 'email.unique' => 'Email sudah terdaftar.']);
+        ], ['role_id.in' => __('Peran tidak tersedia untuk Anda.'), 'email.unique' => __('Email sudah terdaftar.')]);
 
         $user = User::create([
             'name' => $data['name'],
@@ -71,27 +72,32 @@ class UserController extends Controller
         ]);
         $this->audit->log($actor, 'user.create', 'user', $user->id, $user->email);
 
-        return back()->with('toast', Toast::success("Pengguna {$user->name} ditambahkan."));
+        return back()->with('toast', Toast::success(__('Pengguna :name ditambahkan.', ['name' => $user->name])));
     }
 
     public function update(Request $request, User $user): RedirectResponse
     {
         $actor = $request->user();
-        abort_unless($this->canManage($actor, $user), 403, 'Anda tidak boleh mengelola akun ini.');
+        abort_unless($this->canManage($actor, $user), 403, __('Anda tidak boleh mengelola akun ini.'));
+
+        $roleIds = $this->assignableRoles($actor)->pluck('id')->all();
+        if ($user->id === $actor->id && ! in_array($user->role_id, $roleIds, true)) {
+            $roleIds[] = $user->role_id; // peran sendiri hanya untuk lolos validasi; tetap tidak bisa diganti di bawah
+        }
 
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:120'],
             'email' => ['required', 'email', 'max:190', Rule::unique('users', 'email')->ignore($user->id)],
-            'role_id' => ['required', 'integer', Rule::in($this->assignableRoles($actor)->pluck('id')->all())],
+            'role_id' => ['required', 'integer', Rule::in($roleIds)],
             'is_active' => ['required', 'boolean'],
-        ], ['role_id.in' => 'Peran tidak tersedia untuk Anda.', 'email.unique' => 'Email sudah terdaftar.']);
+        ], ['role_id.in' => __('Peran tidak tersedia untuk Anda.'), 'email.unique' => __('Email sudah terdaftar.')]);
 
         if ($user->id === $actor->id) {
             if ((int) $data['role_id'] !== $user->role_id) {
-                throw ValidationException::withMessages(['role_id' => 'Anda tidak bisa mengubah peran akun sendiri.']);
+                throw ValidationException::withMessages(['role_id' => __('Anda tidak bisa mengubah peran akun sendiri.')]);
             }
             if (! $data['is_active']) {
-                throw ValidationException::withMessages(['is_active' => 'Anda tidak bisa menonaktifkan akun sendiri.']);
+                throw ValidationException::withMessages(['is_active' => __('Anda tidak bisa menonaktifkan akun sendiri.')]);
             }
         }
 
@@ -99,7 +105,7 @@ class UserController extends Controller
         $losesFullAccess = $user->is_active && $user->role->isFullAccess()
             && (! $newRole->isFullAccess() || ! $data['is_active']);
         if ($losesFullAccess && $this->fullAccessCount($user->id) === 0) {
-            throw ValidationException::withMessages(['role_id' => 'Harus tersisa minimal satu akun Developer/Super Admin yang aktif.']);
+            throw ValidationException::withMessages(['role_id' => __('Harus tersisa minimal satu akun Developer/Super Admin yang aktif.')]);
         }
 
         $user->update($data);
@@ -112,7 +118,7 @@ class UserController extends Controller
     public function resetPassword(Request $request, User $user): RedirectResponse
     {
         $actor = $request->user();
-        abort_unless($this->canManage($actor, $user), 403, 'Anda tidak boleh mengelola akun ini.');
+        abort_unless($this->canManage($actor, $user), 403, __('Anda tidak boleh mengelola akun ini.'));
 
         $data = $request->validate(['password' => ['required', Password::defaults()]]);
 
@@ -123,13 +129,13 @@ class UserController extends Controller
         ])->save();
         $this->audit->log($actor, 'user.password_reset', 'user', $user->id, $user->email);
 
-        return back()->with('toast', Toast::success("Password sementara untuk {$user->name} telah diatur."));
+        return back()->with('toast', Toast::success(__('Password sementara untuk :name telah diatur.', ['name' => $user->name])));
     }
 
     public function destroy(Request $request, User $user): RedirectResponse
     {
         $actor = $request->user();
-        abort_unless($this->canManage($actor, $user), 403, 'Anda tidak boleh mengelola akun ini.');
+        abort_unless($this->canManage($actor, $user), 403, __('Anda tidak boleh mengelola akun ini.'));
 
         if ($user->id === $actor->id) {
             return back()->with('toast', Toast::error('Anda tidak bisa menghapus akun sendiri.'));
@@ -149,28 +155,25 @@ class UserController extends Controller
 
     private function canManage(User $actor, User $target): bool
     {
-        if ($target->isDeveloper()) {
-            return $actor->isDeveloper();
+        if ($actor->id === $target->id) {
+            return true;
         }
-        if ($target->isSuperadmin()) {
-            return $actor->isDeveloper() || $actor->isSuperadmin();
+        if ($actor->isDeveloper()) {
+            return true;
         }
 
-        return true;
+        return Permissions::roleLevel($actor->role->slug) > Permissions::roleLevel($target->role->slug);
     }
 
     /** Peran yang boleh diberikan oleh pelaku. */
     private function assignableRoles(User $actor)
     {
-        return Role::orderBy('id')->get()->filter(function (Role $r) use ($actor) {
-            if ($r->slug === 'developer') {
-                return $actor->isDeveloper();
-            }
-            if ($r->slug === 'superadmin') {
-                return $actor->isDeveloper() || $actor->isSuperadmin();
-            }
+        $actorLevel = Permissions::roleLevel($actor->role->slug);
 
-            return true;
+        return Role::orderBy('id')->get()->filter(function (Role $r) use ($actor, $actorLevel) {
+            $roleLevel = Permissions::roleLevel($r->slug);
+
+            return $actor->isDeveloper() ? $roleLevel <= 5 : $roleLevel < $actorLevel;
         });
     }
 

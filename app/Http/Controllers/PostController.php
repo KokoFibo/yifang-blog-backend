@@ -24,9 +24,10 @@ class PostController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        $perPage = min(100, max(5, (int) $request->query('per_page', 15)));
+        $perPage = (int) $request->query('per_page', 10);
+        $perPage = in_array($perPage, [5, 10], true) ? $perPage : 10;
         $sort = in_array($request->query('sort'), ['title', 'pub_date', 'updated_at', 'status', 'lang'], true)
-            ? $request->query('sort') : 'updated_at';
+            ? $request->query('sort') : 'pub_date';
         $order = $request->query('order') === 'asc' ? 'asc' : 'desc';
 
         $query = Post::query()
@@ -238,7 +239,7 @@ class PostController extends Controller
 
     private function authorizeEdit(User $user, Post $post): void
     {
-        abort_unless($this->canEdit($user, $post), 403, 'Anda tidak boleh mengedit artikel ini.');
+        abort_unless($this->canEdit($user, $post), 403, __('Anda tidak boleh mengedit artikel ini.'));
     }
 
     /** Tanpa izin "posts.publish": tidak boleh menerbitkan, dan tidak boleh mengubah artikel yang sudah terbit. */
@@ -249,7 +250,7 @@ class PostController extends Controller
         }
         if ($status === 'published' || $existing?->status === 'published') {
             throw ValidationException::withMessages([
-                'status' => 'Anda tidak punya izin menerbitkan atau mengubah artikel yang sudah terbit. Simpan sebagai draf.',
+                'status' => __('Anda tidak punya izin menerbitkan atau mengubah artikel yang sudah terbit. Simpan sebagai draf.'),
             ]);
         }
     }

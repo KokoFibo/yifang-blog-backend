@@ -1,10 +1,10 @@
-Halo {{ $user->name }},
+{{ __('Halo :name,', ['name' => $user->name]) }}
 
-Kami menerima permintaan untuk mengatur ulang password akun Yifang CMS Anda.
-Buka tautan berikut untuk membuat password baru (berlaku {{ $expireMinutes }} menit):
+{{ __('Kami menerima permintaan untuk mengatur ulang password akun Yifang Blog Anda.') }}
+{{ __('Buka tautan berikut untuk membuat password baru (berlaku :minutes menit):', ['minutes' => $expireMinutes]) }}
 
 {{ $url }}
 
-Jika Anda tidak merasa meminta ini, abaikan email ini. Password Anda tidak akan berubah.
+{{ __('Jika Anda tidak merasa meminta ini, abaikan email ini. Password Anda tidak akan berubah.') }}
 
-Yifang CMS
+Yifang Blog

@@ -4,6 +4,7 @@ import { EditorContent } from "@tiptap/vue-3";
 import type { Editor } from "@tiptap/core";
 import Popover from "primevue/popover";
 import { createArticleEditor, prettyHtml } from "@/lib/wysiwyg";
+import { useI18n } from "@/lib/i18n";
 
 const props = defineProps<{ modelValue: string }>();
 const emit = defineEmits<{
@@ -17,6 +18,7 @@ const editor = shallowRef<Editor>();
 const tick = ref(0); // naik setiap kursor/pilihan berubah -> toolbar dihitung ulang
 const htmlMode = ref(false);
 const htmlText = ref("");
+const { t } = useI18n();
 
 onMounted(() => {
   editor.value = createArticleEditor({
@@ -49,28 +51,28 @@ const blockValue = computed(() => {
   if (!e) return "p";
   return e.isActive("heading", { level: 2 }) ? "2" : e.isActive("heading", { level: 3 }) ? "3" : e.isActive("heading", { level: 4 }) ? "4" : "p";
 });
-const blocks = [
-  { label: "Paragraf", value: "p" },
-  { label: "Judul 2", value: "2" },
-  { label: "Judul 3", value: "3" },
-  { label: "Judul 4", value: "4" },
-];
+const blocks = computed(() => [
+  { label: t("Paragraph"), value: "p" },
+  { label: t("Heading 2"), value: "2" },
+  { label: t("Heading 3"), value: "3" },
+  { label: t("Heading 4"), value: "4" },
+]);
 function setBlock(v: string) {
   run((c) => (v === "p" ? c.setParagraph() : c.setHeading({ level: Number(v) as 2 | 3 | 4 })));
 }
 
-const marks = [
-  { name: "bold", label: "B", title: "Tebal (Ctrl+B)", cls: "font-extrabold", fn: (c: any) => c.toggleBold() },
-  { name: "italic", label: "I", title: "Miring (Ctrl+I)", cls: "italic font-semibold", fn: (c: any) => c.toggleItalic() },
-  { name: "underline", label: "U", title: "Garis bawah (Ctrl+U)", cls: "underline font-semibold", fn: (c: any) => c.toggleUnderline() },
-  { name: "strike", label: "S", title: "Coret", cls: "line-through font-semibold", fn: (c: any) => c.toggleStrike() },
-];
-const aligns = [
-  { v: "left", icon: "pi-align-left", title: "Rata kiri" },
-  { v: "center", icon: "pi-align-center", title: "Tengah" },
-  { v: "right", icon: "pi-align-right", title: "Rata kanan" },
-  { v: "justify", icon: "pi-align-justify", title: "Rata kiri-kanan" },
-];
+const marks = computed(() => [
+  { name: "bold", label: "B", title: t("Bold (Ctrl+B)"), cls: "font-extrabold", fn: (c: any) => c.toggleBold() },
+  { name: "italic", label: "I", title: t("Italic (Ctrl+I)"), cls: "italic font-semibold", fn: (c: any) => c.toggleItalic() },
+  { name: "underline", label: "U", title: t("Underline (Ctrl+U)"), cls: "underline font-semibold", fn: (c: any) => c.toggleUnderline() },
+  { name: "strike", label: "S", title: t("Strikethrough"), cls: "line-through font-semibold", fn: (c: any) => c.toggleStrike() },
+]);
+const aligns = computed(() => [
+  { v: "left", icon: "pi-align-left", title: t("Align left") },
+  { v: "center", icon: "pi-align-center", title: t("Align center") },
+  { v: "right", icon: "pi-align-right", title: t("Align right") },
+  { v: "justify", icon: "pi-align-justify", title: t("Justify") },
+]);
 
 // ---- Warna ----
 const SWATCHES = [
@@ -81,7 +83,7 @@ type ColorMode = "text" | "highlight" | "cell";
 const colorPop = ref();
 const colorMode = ref<ColorMode>("text");
 const custom = ref("#c62a27");
-const colorTitle = computed(() => ({ text: "Warna teks", highlight: "Warna stabilo", cell: "Warna latar sel" })[colorMode.value]);
+const colorTitle = computed(() => ({ text: t("Text color"), highlight: t("Highlight color"), cell: t("Cell background color") })[colorMode.value]);
 
 function openColor(e: Event, mode: ColorMode) {
   colorMode.value = mode;
@@ -104,17 +106,17 @@ function insertTable() {
   run((c) => c.insertTable({ rows: Math.min(30, Math.max(1, tbl.value.rows)), cols: Math.min(10, Math.max(1, tbl.value.cols)), withHeaderRow: tbl.value.header }));
   tablePop.value.hide();
 }
-const tableCmds = [
-  { cmd: "addRowBefore", label: "+ Baris atas" },
-  { cmd: "addRowAfter", label: "+ Baris bawah" },
-  { cmd: "deleteRow", label: "− Baris" },
-  { cmd: "addColumnBefore", label: "+ Kolom kiri" },
-  { cmd: "addColumnAfter", label: "+ Kolom kanan" },
-  { cmd: "deleteColumn", label: "− Kolom" },
-  { cmd: "mergeCells", label: "Gabung sel" },
-  { cmd: "splitCell", label: "Pecah sel" },
-  { cmd: "toggleHeaderRow", label: "Baris judul" },
-];
+const tableCmds = computed(() => [
+  { cmd: "addRowBefore", label: t("+ Row above") },
+  { cmd: "addRowAfter", label: t("+ Row below") },
+  { cmd: "deleteRow", label: t("− Row") },
+  { cmd: "addColumnBefore", label: t("+ Column left") },
+  { cmd: "addColumnAfter", label: t("+ Column right") },
+  { cmd: "deleteColumn", label: t("− Column") },
+  { cmd: "mergeCells", label: t("Merge cells") },
+  { cmd: "splitCell", label: t("Split cell") },
+  { cmd: "toggleHeaderRow", label: t("Header row") },
+]);
 const inTable = computed(() => is("table"));
 const inImage = computed(() => is("image"));
 const imageAlt = computed({
@@ -128,7 +130,7 @@ const imageAlt = computed({
 // ---- Link ----
 function setLink() {
   const prev = editor.value?.getAttributes("link").href as string | undefined;
-  const url = prompt("Alamat tautan (https://… atau /halaman). Kosongkan untuk menghapus.", prev ?? "https://");
+  const url = prompt(t("Link address (https://… or /page). Leave empty to remove."), prev ?? "https://");
   if (url === null) return;
   if (!url.trim() || url.trim() === "https://") run((c) => c.extendMarkRange("link").unsetLink());
   else run((c) => c.extendMarkRange("link").setLink({ href: url.trim() }));
@@ -162,8 +164,8 @@ defineExpose({
     <!-- Toolbar -->
     <div class="sticky top-[6.75rem] z-20 rounded-t-[0.9rem] border-b border-slate-100 bg-white/95 backdrop-blur">
       <div class="flex flex-wrap items-center gap-0.5 px-2 py-1.5">
-        <Button icon="pi pi-undo" text severity="secondary" size="small" v-tooltip.top="'Urungkan'" @click="run((c) => c.undo())" />
-        <Button icon="pi pi-refresh" text severity="secondary" size="small" v-tooltip.top="'Ulangi'" class="[&_.pi]:scale-x-[-1]" @click="run((c) => c.redo())" />
+        <Button icon="pi pi-undo" text severity="secondary" size="small" v-tooltip.top="t('Undo')" @click="run((c) => c.undo())" />
+        <Button icon="pi pi-refresh" text severity="secondary" size="small" v-tooltip.top="t('Redo')" class="[&_.pi]:scale-x-[-1]" @click="run((c) => c.redo())" />
         <span class="mx-1 h-5 w-px bg-slate-200" />
         <Select :model-value="blockValue" :options="blocks" option-label="label" option-value="value" class="w-[7.5rem] [&_.p-select-label]:!py-1" @update:model-value="setBlock" />
         <span class="mx-1 h-5 w-px bg-slate-200" />
@@ -179,11 +181,11 @@ defineExpose({
         >
           <span :class="m.cls" class="px-0.5 text-[13px]">{{ m.label }}</span>
         </Button>
-        <Button text size="small" severity="secondary" v-tooltip.top="'Warna teks'" @click="(e) => openColor(e, 'text')">
+        <Button text size="small" severity="secondary" v-tooltip.top="t('Text color')" @click="(e) => openColor(e, 'text')">
           <span class="border-b-[3px] border-brand px-0.5 text-[13px] font-bold leading-none">A</span>
           <i class="pi pi-angle-down text-[10px]" />
         </Button>
-        <Button text size="small" severity="secondary" v-tooltip.top="'Stabilo'" @click="(e) => openColor(e, 'highlight')">
+        <Button text size="small" severity="secondary" v-tooltip.top="t('Highlight')" @click="(e) => openColor(e, 'highlight')">
           <span class="rounded bg-yellow-200 px-1 text-[11px] font-bold">ab</span>
           <i class="pi pi-angle-down text-[10px]" />
         </Button>
@@ -199,19 +201,19 @@ defineExpose({
           @click="run((c) => c.setTextAlign(a.v))"
         />
         <span class="mx-1 h-5 w-px bg-slate-200" />
-        <Button icon="pi pi-list" text size="small" :severity="is('bulletList') ? 'primary' : 'secondary'" v-tooltip.top="'Daftar poin'" @click="run((c) => c.toggleBulletList())" />
-        <Button text size="small" :severity="is('orderedList') ? 'primary' : 'secondary'" v-tooltip.top="'Daftar nomor'" @click="run((c) => c.toggleOrderedList())"><span class="text-[12px] font-bold">1.</span></Button>
-        <Button text size="small" :severity="is('blockquote') ? 'primary' : 'secondary'" v-tooltip.top="'Kutipan'" @click="run((c) => c.toggleBlockquote())"><span class="text-base font-bold leading-none">“</span></Button>
-        <Button text size="small" severity="secondary" v-tooltip.top="'Garis pemisah'" @click="run((c) => c.setHorizontalRule())"><span class="text-base leading-none">―</span></Button>
+        <Button icon="pi pi-list" text size="small" :severity="is('bulletList') ? 'primary' : 'secondary'" v-tooltip.top="t('Bullet list')" @click="run((c) => c.toggleBulletList())" />
+        <Button text size="small" :severity="is('orderedList') ? 'primary' : 'secondary'" v-tooltip.top="t('Numbered list')" @click="run((c) => c.toggleOrderedList())"><span class="text-[12px] font-bold">1.</span></Button>
+        <Button text size="small" :severity="is('blockquote') ? 'primary' : 'secondary'" v-tooltip.top="t('Quote')" @click="run((c) => c.toggleBlockquote())"><span class="text-base font-bold leading-none">“</span></Button>
+        <Button text size="small" severity="secondary" v-tooltip.top="t('Horizontal rule')" @click="run((c) => c.setHorizontalRule())"><span class="text-base leading-none">―</span></Button>
         <span class="mx-1 h-5 w-px bg-slate-200" />
-        <Button icon="pi pi-link" text size="small" :severity="is('link') ? 'primary' : 'secondary'" v-tooltip.top="'Tautan'" @click="setLink" />
-        <Button icon="pi pi-image" label="Gambar" text size="small" severity="secondary" @click="emit('request-image')" />
-        <Button icon="pi pi-table" label="Tabel" text size="small" severity="secondary" @click="(e) => tablePop.toggle(e)" />
-        <Button icon="pi pi-eraser" text size="small" severity="secondary" v-tooltip.top="'Hapus format'" @click="run((c) => c.unsetAllMarks().clearNodes())" />
+        <Button icon="pi pi-link" text size="small" :severity="is('link') ? 'primary' : 'secondary'" v-tooltip.top="t('Link')" @click="setLink" />
+        <Button icon="pi pi-image" :label="t('Image')" text size="small" severity="secondary" @click="emit('request-image')" />
+        <Button icon="pi pi-table" :label="t('Table')" text size="small" severity="secondary" @click="(e) => tablePop.toggle(e)" />
+        <Button icon="pi pi-eraser" text size="small" severity="secondary" v-tooltip.top="t('Clear formatting')" @click="run((c) => c.unsetAllMarks().clearNodes())" />
         <div class="ml-auto">
           <SelectButton
             :model-value="htmlMode ? 'html' : 'visual'"
-            :options="[{ label: 'Visual', value: 'visual' }, { label: 'HTML', value: 'html' }]"
+            :options="[{ label: t('Visual'), value: 'visual' }, { label: 'HTML', value: 'html' }]"
             option-label="label"
             option-value="value"
             :allow-empty="false"
@@ -223,20 +225,20 @@ defineExpose({
 
       <!-- Bar kontekstual: tabel -->
       <div v-if="inTable && !htmlMode" class="flex flex-wrap items-center gap-1.5 border-t border-slate-100 bg-slate-50 px-3 py-1.5">
-        <span class="mr-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Tabel</span>
+        <span class="mr-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">{{ t('Table') }}</span>
         <Button v-for="c in tableCmds" :key="c.cmd" :label="c.label" size="small" severity="secondary" outlined class="!py-0.5 !text-[11px]" @click="run((ch: any) => ch[c.cmd]())" />
-        <Button label="Warna sel" icon="pi pi-palette" size="small" severity="secondary" outlined class="!py-0.5 !text-[11px]" @click="(e) => openColor(e, 'cell')" />
-        <Button label="Hapus tabel" size="small" severity="danger" text class="!py-0.5 !text-[11px]" @click="run((ch) => ch.deleteTable())" />
+        <Button :label="t('Cell color')" icon="pi pi-palette" size="small" severity="secondary" outlined class="!py-0.5 !text-[11px]" @click="(e) => openColor(e, 'cell')" />
+        <Button :label="t('Delete table')" size="small" severity="danger" text class="!py-0.5 !text-[11px]" @click="run((ch) => ch.deleteTable())" />
       </div>
 
       <!-- Bar kontekstual: gambar -->
       <div v-if="inImage && !htmlMode" class="flex flex-wrap items-center gap-1.5 border-t border-slate-100 bg-slate-50 px-3 py-1.5">
-        <span class="mr-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Gambar</span>
-        <Button label="◧ Kiri" size="small" severity="secondary" outlined class="!py-0.5 !text-[11px]" @click="run((c) => c.updateAttributes('image', { class: 'img-left' }))" />
-        <Button label="▣ Tengah" size="small" severity="secondary" outlined class="!py-0.5 !text-[11px]" @click="run((c) => c.updateAttributes('image', { class: 'img-center' }))" />
-        <Button label="◨ Kanan" size="small" severity="secondary" outlined class="!py-0.5 !text-[11px]" @click="run((c) => c.updateAttributes('image', { class: 'img-right' }))" />
-        <InputText v-model="imageAlt" class="min-w-[220px] flex-1 !py-1 !text-[11px]" placeholder="Alt text gambar" maxlength="200" />
-        <Button label="Hapus" size="small" severity="danger" text class="!py-0.5 !text-[11px]" @click="run((c) => c.deleteSelection())" />
+        <span class="mr-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">{{ t('Image') }}</span>
+        <Button :label="`◧ ${t('Left')}`" size="small" severity="secondary" outlined class="!py-0.5 !text-[11px]" @click="run((c) => c.updateAttributes('image', { class: 'img-left' }))" />
+        <Button :label="`▣ ${t('Center')}`" size="small" severity="secondary" outlined class="!py-0.5 !text-[11px]" @click="run((c) => c.updateAttributes('image', { class: 'img-center' }))" />
+        <Button :label="`◨ ${t('Right')}`" size="small" severity="secondary" outlined class="!py-0.5 !text-[11px]" @click="run((c) => c.updateAttributes('image', { class: 'img-right' }))" />
+        <InputText v-model="imageAlt" class="min-w-[12rem] flex-1 !py-1 !text-[11px]" :placeholder="t('Image alt text')" maxlength="200" />
+        <Button :label="t('Delete')" size="small" severity="danger" text class="!py-0.5 !text-[11px]" @click="run((c) => c.deleteSelection())" />
       </div>
     </div>
 
@@ -256,8 +258,8 @@ defineExpose({
         </div>
         <div class="flex items-center gap-2">
           <input v-model="custom" type="color" class="h-8 w-10 cursor-pointer rounded border border-slate-200" />
-          <Button label="Pakai" size="small" @click="applyColor(custom)" />
-          <Button label="Hapus warna" size="small" severity="secondary" outlined @click="applyColor(null)" />
+          <Button :label="t('Apply')" size="small" @click="applyColor(custom)" />
+          <Button :label="t('Remove color')" size="small" severity="secondary" outlined @click="applyColor(null)" />
         </div>
       </div>
     </Popover>
@@ -265,13 +267,13 @@ defineExpose({
     <!-- Popover tabel -->
     <Popover ref="tablePop">
       <div class="w-56 space-y-3">
-        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Sisipkan tabel</p>
+        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">{{ t('Insert table') }}</p>
         <div class="grid grid-cols-2 gap-3">
-          <label class="text-xs font-semibold text-slate-600">Baris<InputText v-model.number="tbl.rows" type="number" min="1" max="30" class="mt-1 w-full" /></label>
-          <label class="text-xs font-semibold text-slate-600">Kolom<InputText v-model.number="tbl.cols" type="number" min="1" max="10" class="mt-1 w-full" /></label>
+          <label class="text-xs font-semibold text-slate-600">{{ t('Rows') }}<InputText v-model.number="tbl.rows" type="number" min="1" max="30" class="mt-1 w-full" /></label>
+          <label class="text-xs font-semibold text-slate-600">{{ t('Columns') }}<InputText v-model.number="tbl.cols" type="number" min="1" max="10" class="mt-1 w-full" /></label>
         </div>
-        <label class="flex items-center gap-2 text-[13px] text-slate-600"><Checkbox v-model="tbl.header" binary /> Baris pertama sebagai judul</label>
-        <Button label="Sisipkan" class="w-full" size="small" @click="insertTable" />
+        <label class="flex items-center gap-2 text-[13px] text-slate-600"><Checkbox v-model="tbl.header" binary /> {{ t('First row as heading') }}</label>
+        <Button :label="t('Insert')" class="w-full" size="small" @click="insertTable" />
       </div>
     </Popover>
 

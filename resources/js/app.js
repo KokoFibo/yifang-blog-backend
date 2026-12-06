@@ -16,7 +16,7 @@ import AppLayout from './Layouts/AppLayout.vue';
 import GuestLayout from './Layouts/GuestLayout.vue';
 
 createInertiaApp({
-    title: (title) => (title ? `${title} · Yifang CMS` : 'Yifang CMS'),
+    title: (title) => (title ? `${title} · Yifang Blog` : 'Yifang Blog'),
 
     resolve: (name) =>
         resolvePageComponent(`./Pages/${name}.vue`, import.meta.glob('./Pages/**/*.vue')).then((module) => {
@@ -27,6 +27,7 @@ createInertiaApp({
 
     setup({ el, App, props, plugin }) {
         const app = createApp({ render: () => h(App, props) });
+        const zh = props.initialPage.props.app?.locale === 'zh';
 
         app.use(plugin);
         app.use(PrimeVue, {
@@ -36,13 +37,19 @@ createInertiaApp({
                 options: { darkModeSelector: '.app-dark', cssLayer: { name: 'primevue', order: 'theme, base, primevue' } },
             },
             locale: {
-                emptyMessage: 'Tidak ada data',
-                emptyFilterMessage: 'Tidak ada hasil',
-                accept: 'Ya',
-                reject: 'Batal',
-                close: 'Tutup',
-                clear: 'Hapus',
-                apply: 'Terapkan',
+                emptyMessage: zh ? '没有数据' : 'No data',
+                emptyFilterMessage: zh ? '没有结果' : 'No results',
+                accept: zh ? '确定' : 'Yes',
+                reject: zh ? '取消' : 'Cancel',
+                close: zh ? '关闭' : 'Close',
+                clear: zh ? '清除' : 'Clear',
+                apply: zh ? '应用' : 'Apply',
+                firstPageLabel: zh ? '第一页' : 'First page',
+                lastPageLabel: zh ? '最后一页' : 'Last page',
+                nextPageLabel: zh ? '下一页' : 'Next page',
+                prevPageLabel: zh ? '上一页' : 'Previous page',
+                rowsPerPageLabel: zh ? '每页行数' : 'Rows per page',
+                jumpToPageDropDownLabel: zh ? '跳转到页面' : 'Jump to page',
             },
         });
         app.use(ToastService);

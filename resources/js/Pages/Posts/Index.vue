@@ -5,6 +5,7 @@ import { useConfirm } from 'primevue/useconfirm';
 import PageHeader from '@/Components/PageHeader.vue';
 import { usePermission } from '@/composables/usePermission';
 import { fmtDate, previewUrl, timeAgo } from '@/lib/format';
+import { useI18n } from '@/lib/i18n';
 
 const props = defineProps({
     posts: { type: Object, required: true },
@@ -14,20 +15,21 @@ const props = defineProps({
 const page = usePage();
 const confirm = useConfirm();
 const { can } = usePermission();
+const { t } = useI18n();
 const frontendUrl = computed(() => page.props.app.frontendUrl);
 
 const f = reactive({ q: props.filters.q, lang: props.filters.lang, status: props.filters.status });
 
-const langOptions = [
-    { label: 'Semua bahasa', value: '' },
-    { label: 'Indonesia (/en)', value: 'en' },
-    { label: 'Mandarin (/zh)', value: 'zh' },
-];
-const statusOptions = [
-    { label: 'Semua status', value: '' },
-    { label: 'Terbit', value: 'published' },
-    { label: 'Draf', value: 'draft' },
-];
+const langOptions = computed(() => [
+    { label: t('All languages'), value: '' },
+    { label: `${t('English')} (/en)`, value: 'en' },
+    { label: `${t('Chinese')} (/zh)`, value: 'zh' },
+]);
+const statusOptions = computed(() => [
+    { label: t('All statuses'), value: '' },
+    { label: t('Published'), value: 'published' },
+    { label: t('Draft'), value: 'draft' },
+]);
 
 function go(extra = {}) {
     router.get(
@@ -61,11 +63,11 @@ function onPage(e) {
 
 function remove(post) {
     confirm.require({
-        header: 'Hapus artikel?',
-        message: `"${post.title}" akan dihapus dari daftar. Pasangan terjemahannya tidak ikut terhapus.`,
+        header: t('Delete article?'),
+        message: `"${post.title}" ${t('The translation pair will not be deleted.')}`,
         icon: 'pi pi-trash',
-        rejectProps: { label: 'Batal', severity: 'secondary', outlined: true },
-        acceptProps: { label: 'Hapus', severity: 'danger' },
+        rejectProps: { label: t('Cancel'), severity: 'secondary', outlined: true },
+        acceptProps: { label: t('Delete'), severity: 'danger' },
         accept: () => router.delete(`/posts/${post.id}`, { preserveScroll: true }),
     });
 }
@@ -74,35 +76,41 @@ const siteUrl = (p) => `${frontendUrl.value}/${p.lang}/blogs/${p.slug}/`;
 </script>
 
 <template>
-    <Head title="Artikel" />
+    <Head :title="t('Articles')" />
 
-    <PageHeader title="Artikel" :subtitle="`${posts.total} artikel`">
-        <Link v-if="can('posts.create')" href="/posts/create?lang=en"><Button label="Tulis artikel" icon="pi pi-plus" /></Link>
-        <Link v-if="can('posts.create')" href="/posts/create?lang=zh"><Button label="Artikel Mandarin" icon="pi pi-language" severity="secondary" outlined /></Link>
+    <PageHeader :title="t('Articles')" :subtitle="`${posts.total} ${t('Articles')}`">
+        <Link v-if="can('posts.create')" href="/posts/create?lang=en"><Button :label="t('New English article')" icon="pi pi-plus" /></Link>
+        <Link v-if="can('posts.create')" href="/posts/create?lang=zh"><Button :label="t('New Chinese article')" icon="pi pi-language" severity="secondary" outlined /></Link>
     </PageHeader>
 
     <div class="card overflow-hidden">
         <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
             <IconField class="w-full sm:w-72">
                 <InputIcon class="pi pi-search" />
-                <InputText v-model="f.q" placeholder="Cari judul atau slug…" fluid />
+                <InputText v-model="f.q" :placeholder="t('Search title or slug…')" fluid />
             </IconField>
-            <Select v-model="f.lang" :options="langOptions" option-label="label" option-value="value" class="w-full sm:w-44" />
+            <Select v-model="f.lang" :options="langOptions" option-label="label" option-value="value" class="w-full sm:w-56" />
             <Select v-model="f.status" :options="statusOptions" option-label="label" option-value="value" class="w-full sm:w-40" />
         </div>
+
+        <Paginator
+            :rows="posts.per_page"
+            :first="(posts.page - 1) * posts.per_page"
+            :total-records="posts.total"
+            :rows-per-page-options="[5, 10]"
+            class="border-b border-slate-100 px-4 py-2"
+            @page="onPage"
+        />
 
         <DataTable
             :value="posts.data"
             lazy
-            paginator
-            :rows="posts.per_page"
-            :first="(posts.page - 1) * posts.per_page"
-            :total-records="posts.total"
-            :rows-per-page-options="[15, 30, 50]"
             :sort-field="filters.sort"
             :sort-order="sortOrder"
             data-key="id"
             row-hover
+            scrollable
+            table-style="min-width: 68rem"
             class="p-datatable-lg"
             @page="onPage"
             @sort="onSort"
@@ -110,11 +118,11 @@ const siteUrl = (p) => `${frontendUrl.value}/${p.lang}/blogs/${p.slug}/`;
             <template #empty>
                 <div class="py-14 text-center">
                     <i class="pi pi-inbox mb-3 text-4xl text-slate-300" />
-                    <p class="text-slate-500">Tidak ada artikel yang cocok.</p>
+                    <p class="text-slate-500">{{ t('No matching articles.') }}</p>
                 </div>
             </template>
 
-            <Column field="title" header="Artikel" sortable style="min-width: 22rem">
+            <Column field="title" :header="t('Articles')" sortable style="min-width: 22rem">
                 <template #body="{ data }">
                     <div class="flex items-center gap-3">
                         <div class="h-12 w-[4.5rem] shrink-0 overflow-hidden rounded-lg bg-slate-100">
@@ -122,7 +130,7 @@ const siteUrl = (p) => `${frontendUrl.value}/${p.lang}/blogs/${p.slug}/`;
                             <div v-else class="grid h-full w-full place-items-center text-slate-300"><i class="pi pi-image" /></div>
                         </div>
                         <div class="min-w-0">
-                            <Link v-if="data.can_edit" :href="`/posts/${data.id}/edit`" class="block truncate text-[14px] font-bold text-slate-800 hover:text-brand">{{ data.title || '(Tanpa judul)' }}</Link>
+                            <Link v-if="data.can_edit" :href="`/posts/${data.id}/edit`" class="block truncate text-[14px] font-bold text-slate-800 hover:text-brand">{{ data.title || t('Untitled') }}</Link>
                             <span v-else class="block truncate text-[14px] font-bold text-slate-800">{{ data.title }}</span>
                             <span class="block truncate text-xs text-slate-400">/{{ data.lang }}/blogs/{{ data.slug }}</span>
                         </div>
@@ -130,27 +138,27 @@ const siteUrl = (p) => `${frontendUrl.value}/${p.lang}/blogs/${p.slug}/`;
                 </template>
             </Column>
 
-            <Column field="lang" header="Bahasa" sortable style="width: 8rem">
+            <Column field="lang" :header="t('Language')" sortable style="width: 10rem">
                 <template #body="{ data }">
                     <div class="flex items-center gap-1.5">
-                        <Tag :value="data.lang === 'zh' ? 'Mandarin' : 'Indonesia'" severity="secondary" />
-                        <i v-if="data.has_pair" class="pi pi-link text-xs text-emerald-500" v-tooltip.top="'Punya pasangan terjemahan'" />
+                        <Tag :value="data.lang === 'zh' ? t('Chinese') : t('English')" severity="secondary" />
+                        <i v-if="data.has_pair" class="pi pi-link text-xs text-emerald-500" v-tooltip.top="t('Translations paired')" />
                     </div>
                 </template>
             </Column>
 
-            <Column header="Kategori" style="width: 10rem">
+            <Column :header="t('Categories')" style="width: 10rem">
                 <template #body="{ data }"><span class="text-[13px] text-slate-600">{{ data.category ?? '—' }}</span></template>
             </Column>
 
-            <Column field="status" header="Status" sortable style="width: 8rem">
-                <template #body="{ data }"><Tag :value="data.status === 'published' ? 'Terbit' : 'Draf'" :severity="data.status === 'published' ? 'success' : 'warn'" rounded /></template>
+            <Column field="status" :header="t('Status')" sortable style="width: 8rem">
+                <template #body="{ data }"><Tag :value="data.status === 'published' ? t('Published') : t('Draft')" :severity="data.status === 'published' ? 'success' : 'warn'" rounded /></template>
             </Column>
 
-            <Column field="updated_at" header="Diperbarui" sortable style="width: 11rem">
+            <Column field="pub_date" :header="t('Published date')" sortable style="width: 11rem">
                 <template #body="{ data }">
-                    <span class="block text-[13px] text-slate-700">{{ timeAgo(data.updated_at) }}</span>
-                    <span class="block text-xs text-slate-400">{{ data.updater ?? data.creator ?? '—' }} · terbit {{ fmtDate(data.pub_date) }}</span>
+                    <span class="block text-[13px] text-slate-700">{{ fmtDate(data.pub_date) }}</span>
+                    <span class="block text-xs text-slate-400">{{ t('Updated') }} {{ timeAgo(data.updated_at) }} · {{ data.updater ?? data.creator ?? '—' }}</span>
                 </template>
             </Column>
 
@@ -158,12 +166,12 @@ const siteUrl = (p) => `${frontendUrl.value}/${p.lang}/blogs/${p.slug}/`;
                 <template #body="{ data }">
                     <div class="flex justify-end gap-0.5">
                         <a v-if="data.status === 'published'" :href="siteUrl(data)" target="_blank" rel="noopener">
-                            <Button icon="pi pi-external-link" text rounded severity="secondary" size="small" v-tooltip.top="'Lihat di situs'" />
+                            <Button icon="pi pi-external-link" text rounded severity="secondary" size="small" v-tooltip.top="t('View on site')" />
                         </a>
                         <Link v-if="data.can_edit" :href="`/posts/${data.id}/edit`">
-                            <Button icon="pi pi-pencil" text rounded severity="secondary" size="small" v-tooltip.top="'Edit'" />
+                            <Button icon="pi pi-pencil" text rounded severity="secondary" size="small" v-tooltip.top="t('Edit')" />
                         </Link>
-                        <Button v-if="data.can_delete" icon="pi pi-trash" text rounded severity="danger" size="small" v-tooltip.top="'Hapus'" @click="remove(data)" />
+                        <Button v-if="data.can_delete" icon="pi pi-trash" text rounded severity="danger" size="small" v-tooltip.top="t('Delete')" @click="remove(data)" />
                     </div>
                 </template>
             </Column>

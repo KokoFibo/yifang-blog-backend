@@ -1,5 +1,6 @@
 // Format tampilan umum. Waktu dari server berupa ISO 8601 (UTC); tanggal artikel berupa "YYYY-MM-DD".
 const pad = (n) => String(n).padStart(2, '0');
+const uiLocale = () => (typeof document !== 'undefined' && document.documentElement.lang === 'zh' ? 'zh-CN' : 'en-US');
 
 function toDate(value) {
     if (!value) return null;
@@ -11,7 +12,7 @@ function toDate(value) {
 export function fmtDate(value) {
     const d = toDate(value);
     if (!d) return value || '—';
-    return d.toLocaleDateString('id-ID', {
+    return d.toLocaleDateString(uiLocale(), {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
@@ -22,17 +23,18 @@ export function fmtDate(value) {
 export function fmtDateTime(value) {
     const d = toDate(value);
     if (!d) return value || '—';
-    return `${d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return `${d.toLocaleDateString(uiLocale(), { day: '2-digit', month: 'short', year: 'numeric' })} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 export function timeAgo(value) {
     const d = toDate(value);
     if (!d) return value || '—';
     const s = Math.max(0, Math.round((Date.now() - d.getTime()) / 1000));
-    if (s < 60) return 'baru saja';
-    if (s < 3600) return `${Math.floor(s / 60)} menit lalu`;
-    if (s < 86400) return `${Math.floor(s / 3600)} jam lalu`;
-    if (s < 86400 * 7) return `${Math.floor(s / 86400)} hari lalu`;
+    const zh = uiLocale() === 'zh-CN';
+    if (s < 60) return zh ? '刚刚' : 'just now';
+    if (s < 3600) return zh ? `${Math.floor(s / 60)} 分钟前` : `${Math.floor(s / 60)} min ago`;
+    if (s < 86400) return zh ? `${Math.floor(s / 3600)} 小时前` : `${Math.floor(s / 3600)} hr ago`;
+    if (s < 86400 * 7) return zh ? `${Math.floor(s / 86400)} 天前` : `${Math.floor(s / 86400)} days ago`;
     return fmtDate(value);
 }
 
@@ -46,32 +48,62 @@ export function bytes(n) {
 /** Tanggal hari ini menurut zona waktu WIB, "YYYY-MM-DD". */
 export const todayISO = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 
-export const actionLabel = {
-    login: 'Masuk',
-    'post.create': 'Membuat artikel',
-    'post.update': 'Mengubah artikel',
-    'post.publish': 'Menerbitkan artikel',
-    'post.unpublish': 'Membatalkan terbit',
-    'post.delete': 'Menghapus artikel',
-    'category.create': 'Menambah kategori',
-    'category.update': 'Mengubah kategori',
-    'category.delete': 'Menghapus kategori',
-    'media.upload': 'Mengunggah gambar',
-    'media.delete': 'Menghapus gambar',
-    'user.create': 'Menambah pengguna',
-    'user.update': 'Mengubah pengguna',
-    'user.delete': 'Menghapus pengguna',
-    'user.password_reset': 'Mengatur password pengguna',
-    'password.change': 'Mengganti password',
-    'password.reset': 'Reset password via email',
-    'profile.update': 'Mengubah profil',
-    'role.create': 'Menambah peran',
-    'role.update': 'Mengubah peran',
-    'role.delete': 'Menghapus peran',
-    'site.rebuild': 'Membangun ulang situs',
-    'ai.translate': 'Terjemahan AI',
-    'import.blog': 'Impor blog',
+const actionLabels = {
+    en: {
+        login: 'Signed in',
+        'post.create': 'Created article',
+        'post.update': 'Updated article',
+        'post.publish': 'Published article',
+        'post.unpublish': 'Unpublished article',
+        'post.delete': 'Deleted article',
+        'category.create': 'Created category',
+        'category.update': 'Updated category',
+        'category.delete': 'Deleted category',
+        'media.upload': 'Uploaded image',
+        'media.delete': 'Deleted image',
+        'user.create': 'Created user',
+        'user.update': 'Updated user',
+        'user.delete': 'Deleted user',
+        'user.password_reset': 'Reset user password',
+        'password.change': 'Changed password',
+        'password.reset': 'Reset password by email',
+        'profile.update': 'Updated profile',
+        'role.create': 'Created role',
+        'role.update': 'Updated role',
+        'role.delete': 'Deleted role',
+        'site.rebuild': 'Rebuilt site',
+        'ai.translate': 'AI translation',
+        'import.blog': 'Imported blog',
+    },
+    zh: {
+        login: '已登录',
+        'post.create': '创建文章',
+        'post.update': '更新文章',
+        'post.publish': '发布文章',
+        'post.unpublish': '取消发布文章',
+        'post.delete': '删除文章',
+        'category.create': '创建分类',
+        'category.update': '更新分类',
+        'category.delete': '删除分类',
+        'media.upload': '上传图片',
+        'media.delete': '删除图片',
+        'user.create': '创建用户',
+        'user.update': '更新用户',
+        'user.delete': '删除用户',
+        'user.password_reset': '重置用户密码',
+        'password.change': '更改密码',
+        'password.reset': '通过邮箱重置密码',
+        'profile.update': '更新资料',
+        'role.create': '创建角色',
+        'role.update': '更新角色',
+        'role.delete': '删除角色',
+        'site.rebuild': '重新构建网站',
+        'ai.translate': 'AI 翻译',
+        'import.blog': '导入博客',
+    },
 };
+
+export const actionLabel = (action) => actionLabels[uiLocale() === 'zh-CN' ? 'zh' : 'en'][action] ?? action;
 
 /** Ikon PrimeIcons untuk jenis aksi (untuk linimasa aktivitas). */
 export function actionIcon(action) {

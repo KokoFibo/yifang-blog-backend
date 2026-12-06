@@ -2,18 +2,22 @@
 defineOptions({ inheritAttrs: false });
 
 import { useFlashToast } from '@/composables/useFlashToast';
+import { useI18n } from '@/lib/i18n';
+import LanguageSwitcher from '@/Components/LanguageSwitcher.vue';
 
 useFlashToast();
+const { t } = useI18n();
 
 const features = [
-    { icon: 'pi-pen-to-square', title: 'Editor visual', text: 'Tulis artikel seperti di Word: gambar, tabel, dan warna.' },
-    { icon: 'pi-language', title: 'Dua bahasa', text: 'Versi Indonesia dan Mandarin, lengkap dengan terjemahan AI.' },
-    { icon: 'pi-bolt', title: 'Terbit instan', text: 'Satu klik, situs Yifang diperbarui secara otomatis.' },
+    { icon: 'pi-pen-to-square', title: 'Visual editor', text: 'Write articles with images, tables, and colors.' },
+    { icon: 'pi-language', title: 'Two languages', text: 'English and Chinese, with AI-assisted translation.' },
+    { icon: 'pi-bolt', title: 'Publish instantly', text: 'One click rebuilds the Yifang website.' },
 ];
 </script>
 
 <template>
     <Toast position="top-right" />
+    <div class="fixed right-4 top-4 z-50"><LanguageSwitcher /></div>
 
     <div class="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
         <!-- Panel merek -->
@@ -23,20 +27,20 @@ const features = [
             <div class="pointer-events-none absolute inset-0 opacity-[0.07]" style="background-image: radial-gradient(circle at 1px 1px, #fff 1px, transparent 0); background-size: 22px 22px" />
 
             <div class="relative flex items-center gap-3">
-                <span class="grid h-11 w-11 place-items-center rounded-xl bg-white text-xl font-extrabold text-brand shadow-lg">Y</span>
-                <span class="text-lg font-bold tracking-tight">Yifang CMS</span>
+                <span class="grid h-11 w-11 place-items-center rounded-xl bg-white text-xl font-normal text-brand shadow-lg">Y</span>
+                <span class="text-lg font-normal tracking-tight">Yifang Blog</span>
             </div>
 
             <div class="relative max-w-md">
-                <h2 class="text-4xl font-extrabold leading-tight tracking-tight">Kelola konten Yifang Group dengan mudah.</h2>
-                <p class="mt-4 text-base leading-relaxed text-red-100/90">Satu tempat untuk menulis, menerjemahkan, dan menerbitkan artikel blog.</p>
+                <h2 class="text-4xl font-normal leading-tight tracking-tight">{{ t('Manage Yifang Group content with ease.') }}</h2>
+                <p class="mt-4 text-base leading-relaxed text-red-100/90">{{ t('One place to write, translate, and publish blog articles.') }}</p>
 
                 <ul class="mt-10 space-y-5">
                     <li v-for="f in features" :key="f.title" class="flex gap-4">
                         <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/15 backdrop-blur"><i class="pi" :class="f.icon" /></span>
                         <div>
-                            <p class="font-semibold">{{ f.title }}</p>
-                            <p class="text-sm text-red-100/80">{{ f.text }}</p>
+                            <p class="font-semibold">{{ t(f.title) }}</p>
+                            <p class="text-sm text-red-100/80">{{ t(f.text) }}</p>
                         </div>
                     </li>
                 </ul>
@@ -49,8 +53,8 @@ const features = [
         <main class="flex items-center justify-center px-5 py-10 sm:px-10">
             <div class="w-full max-w-[26rem]">
                 <div class="mb-8 flex items-center gap-3 lg:hidden">
-                    <span class="grid h-10 w-10 place-items-center rounded-xl bg-brand text-lg font-extrabold text-white">Y</span>
-                    <span class="text-lg font-bold text-slate-900">Yifang CMS</span>
+                    <span class="grid h-10 w-10 place-items-center rounded-xl bg-brand text-lg font-normal text-white">Y</span>
+                    <span class="text-lg font-normal text-slate-900">Yifang Blog</span>
                 </div>
                 <slot />
             </div>

@@ -72,7 +72,7 @@ class CategoryService
         $en = Text::cleanName($input['name_en'] ?? '');
         $zh = Text::cleanName($input['name_zh'] ?? '');
         if ($en === '' && $zh === '') {
-            throw ValidationException::withMessages(['name_en' => 'Isi minimal satu nama kategori']);
+            throw ValidationException::withMessages(['name_en' => __('Isi minimal satu nama kategori')]);
         }
 
         return [$en, $zh];
@@ -89,7 +89,7 @@ class CategoryService
                 $q->where('id', '<>', $exceptId);
             }
             if ($q->exists()) {
-                throw ValidationException::withMessages([$col => "Kategori \"{$val}\" sudah ada"]);
+                throw ValidationException::withMessages([$col => __('Kategori ":name" sudah ada', ['name' => $val])]);
             }
         }
     }

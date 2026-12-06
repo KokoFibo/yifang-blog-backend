@@ -14,7 +14,7 @@ class EnsureDeveloper
         $user = $request->user();
 
         if (! $user || ! $user->isDeveloper()) {
-            abort(403, 'Halaman ini khusus Developer.');
+            abort(403, __('Halaman ini khusus Developer.'));
         }
 
         return $next($request);

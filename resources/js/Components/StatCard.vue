@@ -23,7 +23,7 @@ const tones = {
         </div>
         <div class="min-w-0">
             <p class="text-[13px] font-medium text-slate-500">{{ label }}</p>
-            <p class="text-2xl font-extrabold leading-tight text-slate-900">{{ value }}</p>
+            <p class="text-2xl font-normal leading-tight text-slate-900">{{ value }}</p>
             <p v-if="hint" class="truncate text-xs text-slate-400">{{ hint }}</p>
         </div>
     </div>

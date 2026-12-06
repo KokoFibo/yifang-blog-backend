@@ -17,7 +17,7 @@ class AllowedImageUrl implements ValidationRule
             return;
         }
         if (! app(MediaStorage::class)->isAllowedImageUrl((string) $value)) {
-            $fail("{$this->label} tidak valid");
+            $fail(__(':label tidak valid', ['label' => $this->label]));
         }
     }
 }

@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { useConfirm } from 'primevue/useconfirm';
 import PageHeader from '@/Components/PageHeader.vue';
+import { useI18n } from '@/lib/i18n';
 
 const props = defineProps({
     roles: { type: Array, required: true },
@@ -10,6 +11,7 @@ const props = defineProps({
 });
 
 const confirm = useConfirm();
+const { t } = useI18n();
 const selectedId = ref(props.roles[0]?.id ?? null);
 const creating = ref(false);
 
@@ -65,11 +67,11 @@ function save() {
 function remove() {
     const r = selected.value;
     confirm.require({
-        header: 'Hapus peran?',
-        message: `Peran "${r.name}" akan dihapus.`,
+        header: t('Delete role?'),
+        message: `"${r.name}"`,
         icon: 'pi pi-trash',
-        rejectProps: { label: 'Batal', severity: 'secondary', outlined: true },
-        acceptProps: { label: 'Hapus', severity: 'danger' },
+        rejectProps: { label: t('Cancel'), severity: 'secondary', outlined: true },
+        acceptProps: { label: t('Delete'), severity: 'danger' },
         accept: () => {
             router.delete(`/roles/${r.id}`, { preserveScroll: true, onSuccess: () => (selectedId.value = props.roles[0]?.id ?? null) });
         },
@@ -78,10 +80,10 @@ function remove() {
 </script>
 
 <template>
-    <Head title="Peran & Izin" />
+    <Head :title="t('Roles & Permissions')" />
 
-    <PageHeader title="Peran & Izin" subtitle="Atur apa yang boleh dilakukan setiap peran.">
-        <Button label="Peran baru" icon="pi pi-plus" @click="startCreate" />
+    <PageHeader :title="t('Roles & Permissions')" :subtitle="t('Configure what each role can do.')">
+        <Button :label="t('New role')" icon="pi pi-plus" @click="startCreate" />
     </PageHeader>
 
     <div class="grid gap-6 lg:grid-cols-[18rem_1fr]">
@@ -99,7 +101,7 @@ function remove() {
                 </span>
                 <span class="min-w-0 flex-1">
                     <span class="block truncate text-[14px] font-bold" :class="!creating && selectedId === r.id ? 'text-brand' : 'text-slate-800'">{{ r.name }}</span>
-                    <span class="block text-xs text-slate-400">{{ r.users_count }} pengguna{{ r.is_system ? ' · bawaan' : '' }}</span>
+                    <span class="block text-xs text-slate-400">{{ r.users_count }} {{ t('Users') }}{{ r.is_system ? ` · ${t('system')}` : '' }}</span>
                 </span>
             </button>
         </div>
@@ -109,18 +111,18 @@ function remove() {
             <form v-if="creating || selected" @submit.prevent="save">
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <label class="field-label">Nama peran</label>
+                        <label class="field-label">{{ t('Role name') }}</label>
                         <InputText v-model="form.name" fluid :disabled="locked || (!creating && selected.is_system)" maxlength="80" :invalid="!!form.errors.name" />
                         <p v-if="form.errors.name" class="field-error">{{ form.errors.name }}</p>
                     </div>
                     <div>
-                        <label class="field-label">Deskripsi</label>
+                        <label class="field-label">{{ t('Description') }}</label>
                         <InputText v-model="form.description" fluid :disabled="locked" maxlength="250" />
                     </div>
                 </div>
 
                 <Message v-if="locked" severity="info" :closable="false" class="mt-5" size="small">
-                    Peran ini selalu memiliki semua izin dan tidak bisa diubah.
+                    {{ t('This role always has every permission and cannot be changed.') }}
                 </Message>
 
                 <div class="mt-6 space-y-6">
@@ -128,7 +130,7 @@ function remove() {
                         <div class="mb-2 flex items-center justify-between">
                             <p class="section-title">{{ g.name }}</p>
                             <button v-if="!locked" type="button" class="text-xs font-semibold text-brand hover:underline" @click="toggleGroup(g.items, !groupState(g.items))">
-                                {{ groupState(g.items) ? 'Kosongkan' : 'Pilih semua' }}
+                                {{ groupState(g.items) ? t('Clear all') : t('Select all') }}
                             </button>
                         </div>
                         <div class="grid gap-2 sm:grid-cols-2">
@@ -146,15 +148,15 @@ function remove() {
                 </div>
 
                 <div v-if="!locked" class="mt-8 flex items-center justify-between border-t border-slate-100 pt-5">
-                    <Button v-if="!creating && !selected.is_system" type="button" label="Hapus peran" icon="pi pi-trash" severity="danger" text @click="remove" />
+                    <Button v-if="!creating && !selected.is_system" type="button" :label="t('Delete role')" icon="pi pi-trash" severity="danger" text @click="remove" />
                     <span v-else />
                     <div class="flex gap-2">
-                        <Button v-if="creating" type="button" label="Batal" severity="secondary" outlined @click="creating = false" />
-                        <Button type="submit" :label="creating ? 'Buat peran' : 'Simpan perubahan'" icon="pi pi-check" :loading="form.processing" :disabled="!creating && !form.isDirty" />
+                        <Button v-if="creating" type="button" :label="t('Cancel')" severity="secondary" outlined @click="creating = false" />
+                        <Button type="submit" :label="creating ? t('Create role') : t('Save changes')" icon="pi pi-check" :loading="form.processing" :disabled="!creating && !form.isDirty" />
                     </div>
                 </div>
             </form>
-            <p v-else class="py-10 text-center text-slate-400">Pilih peran di sebelah kiri.</p>
+            <p v-else class="py-10 text-center text-slate-400">{{ t('Select a role on the left.') }}</p>
         </div>
     </div>
 </template>

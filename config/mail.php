@@ -27,6 +27,6 @@ return [
 
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'no-reply@yifang.co.id'),
-        'name' => env('MAIL_FROM_NAME', 'Yifang CMS'),
+        'name' => env('MAIL_FROM_NAME', 'Yifang Blog'),
     ],
 ];
